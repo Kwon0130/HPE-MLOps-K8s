@@ -221,3 +221,7 @@ sudo journalctl -u rke2-server -f
 sudo systemctl restart rke2-agent.service
 sudo journalctl -u rke2-agent -f
 ```
+
+---
+
+[목차로 돌아가기](./training-day1.md)
