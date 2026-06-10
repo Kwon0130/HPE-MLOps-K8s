@@ -222,6 +222,173 @@ sudo systemctl restart rke2-agent.service
 sudo journalctl -u rke2-agent -f
 ```
 
+## MetalLB
+
+- https://metallb.universe.tf/installation/
+
+### Installation with Helm
+
+```bash
+helm repo add metallb https://metallb.github.io/metallb
+helm repo update metallb
+helm search repo metallb
+```
+
+```bash
+helm upgrade metallb metallb/metallb \
+  --version 0.16.1 \
+  --install \
+  --namespace metallb-system \
+  --create-namespace
+
+watch kubectl get all -n metallb-system
+```
+
+```bash
+cat << EOF | kubectl apply -f -
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: ippool
+  namespace: metallb-system
+spec:
+  addresses:
+  - "192.168.2.28-192.168.2.50"
+  autoAssign: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: default
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+  - ippool
+  interfaces:
+  - eth0
+EOF
+```
+
+## Cert Manager
+
+```bash
+helm repo add jetstack https://charts.jetstack.io
+helm repo update jetstack
+helm search repo jetstack
+```
+
+```bash
+helm upgrade cert-manager jetstack/cert-manager \
+  --install \
+  --namespace cert-manager \
+  --create-namespace \
+  --version v1.20.2 \
+  --set crds.enabled=true \
+  --set config.enableGatewayAPI=true \
+  --set 'extraArgs={--dns01-recursive-nameservers-only,--dns01-recursive-nameservers=8.8.8.8:53\,1.1.1.1:53}'
+```
+
+```bash
+watch kubectl get all -n cert-manager
+
+helm get values cert-manager -n cert-manager
+```
+
+### Let's Encrypt
+
+#### dns01
+
+```yaml
+cat <<EOF | kubectl apply -f -
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudflare-api-token-secret
+  namespace: cert-manager
+type: Opaque
+stringData:
+  api-token: <API Tokens>
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod
+    solvers:
+    - dns01:
+        cloudflare:
+          email: khkim@baynex.co.kr
+          apiTokenSecretRef:
+            name: cloudflare-api-token-secret
+            key: api-token
+EOF
+```
+
+## NGINX Gateway Fabric
+
+- https://github.com/nginx/nginx-gateway-fabric/blob/main/charts/nginx-gateway-fabric/README.md
+- https://gateway-api.sigs.k8s.io/guides/getting-started/
+
+```bash
+kubectl kustomize https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/standard | kubectl apply -f -
+```
+
+```bash
+helm upgrade ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
+  --install \
+  --namespace nginx-gateway \
+  --create-namespace \
+  --version 2.6.3
+```
+
+```bash
+watch kubectl get all -n nginx-gateway
+
+helm get values ngf -n nginx-gateway
+```
+
+### Gateway - Cross-Namespace routing
+
+```bash
+cat << EOF | kubectl -n nginx-gateway apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: nginx-gateway
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.mlops.baynex.kr"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+        - kind: Secret
+          name: mlops.baynex.kr-tls
+EOF
+
+watch kubectl get secret,all -n nginx-gateway
+```
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
