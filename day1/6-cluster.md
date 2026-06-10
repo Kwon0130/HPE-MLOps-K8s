@@ -389,6 +389,62 @@ EOF
 watch kubectl get secret,all -n nginx-gateway
 ```
 
+## Rancher
+
+```bash
+helm repo add rancher-prime https://charts.rancher.com/server-charts/prime
+helm repo update rancher-prime
+helm search repo rancher-prime
+```
+
+```bash
+helm upgrade rancher rancher-prime/rancher \
+  --install \
+  --namespace cattle-system \
+  --create-namespace \
+  --version 2.14.2 \
+  --set hostname=rancher.mlops.baynex.kr \
+  --set service.type=NodePort \
+  --set replicas=3 \
+  --set bootstrapPassword=admin01 \
+  --set ingress.enabled=false
+```
+
+```bash
+cat << EOF | kubectl -n cattle-system apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rancher-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "rancher.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: rancher
+      port: 80
+EOF
+```
+
+```bash
+watch kubectl get all -n cattle-system
+
+helm get values rancher -n cattle-system
+```
+
+- https://rancher.mlops.baynex.kr
+- id : admin
+- pw : admin01
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
