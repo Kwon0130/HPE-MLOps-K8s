@@ -4,12 +4,12 @@
 
 VirtualBox에 다음과 같은 스펙의 VM 생성
 
-> CPU: x core
-> Memory: 24GB
-> Disk: 200GB
-> Network: Host Network
-> OS: Ubuntu 24.04
-> Hostname: hpe-train-xx
+> CPU: x core  
+> Memory: 24GB  
+> Disk: 200GB  
+> Network: Host Network  
+> OS: Ubuntu 24.04  
+> Hostname: hpe-train-xx  
 > user: mlops
 
 ## 기본 작업
