@@ -445,6 +445,59 @@ helm get values rancher -n cattle-system
 - id : admin
 - pw : admin01
 
+## NFS
+
+### NFS Server
+
+```bash
+sudo apt update
+sudo apt install nfs-common nfs-kernel-server -y
+
+sudo mkdir -p /mnt/nfs
+sudo chmod -R 777 /mnt/nfs
+
+echo "/mnt/nfs 192.168.2.0/24(rw,sync,no_root_squash,no_subtree_check)" | sudo tee -a /etc/exports
+
+sudo systemctl restart nfs-server
+
+showmount -e 192.168.2.19
+```
+
+### Install csi-driver-nfs
+
+```bash
+helm repo add csi-driver-nfs https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
+helm repo update csi-driver-nfs
+helm search repo csi-driver-nfs
+```
+
+```bash
+helm upgrade csi-driver-nfs csi-driver-nfs/csi-driver-nfs \
+  --version 4.13.2 \
+  --install \
+  --namespace csi-driver-nfs \
+  --create-namespace \
+  --set storageClasses[0].name="nfs-delete" \
+  --set-string storageClasses[0].annotations."storageclass\.kubernetes\.io/is-default-class"="true" \
+  --set storageClasses[0].parameters.server="192.168.2.19" \
+  --set storageClasses[0].parameters.share="/mnt/nfs" \
+  --set storageClasses[0].reclaimPolicy="Delete" \
+  --set storageClasses[0].volumeBindingMode="Immediate" \
+  --set storageClasses[0].mountOptions[0]="nfsvers=4.1" \
+  --set storageClasses[1].name="nfs-retain" \
+  --set storageClasses[1].parameters.server="192.168.2.19" \
+  --set storageClasses[1].parameters.share="/mnt/nfs" \
+  --set storageClasses[1].reclaimPolicy="Retain" \
+  --set storageClasses[1].volumeBindingMode="Immediate" \
+  --set storageClasses[1].mountOptions[0]="nfsvers=4.1"
+```
+
+```bash
+watch kubectl get all -n csi-driver-nfs
+
+helm get values csi-driver-nfs -n csi-driver-nfs
+```
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
