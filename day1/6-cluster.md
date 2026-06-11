@@ -722,13 +722,36 @@ helm search repo argo
 ```
 
 ```bash
+tee argo-values.yaml <<EOF
+configs:
+  # Keycloak OIDC 연동 설정
+  cm:
+    url: "https://argocd.mlops.baynex.kr"
+    oidc.config: |
+      name: Keycloak
+      issuer: https://keycloak.mlops.baynex.kr/realms/mlops
+      clientID: argocd
+      clientSecret: OPj0u7687ch690ogngFJ6cFNLhy8cv1L
+      requestedScopes: ["openid", "profile", "email", "groups"]
+
+  # Keycloak 그룹별 ArgoCD 권한 설정 (RBAC)
+  rbac:
+    policy.csv: |
+      # 예시: Keycloak의 'admin' 그룹에 속한 사용자에게 ArgoCD 어드민 권한 부여
+      g, /admin, role:admin
+    policy.default: role:readonly # 기본 권한은 읽기 전용으로 설정
+EOF
+```
+
+```bash
 helm upgrade argocd argo/argo-cd \
   --version 9.5.20 \
   --install \
   --namespace argocd \
   --create-namespace \
   --set global.domain="argocd.mlops.baynex.kr" \
-  --set configs.params."server\.insecure"=true
+  --set configs.params."server\.insecure"=true \
+  -f argo-values.yaml
 ```
 
 ```bash
