@@ -1,4 +1,4 @@
-# rke2-v1.35.5+rke2r2-rancher-prime-2.13.4-ubuntu-24.04.md
+# rke2-v1.35.5+rke2r2-rancher-prime-2.14.2-ubuntu-24.04.md
 
 ## VM 정보
 
