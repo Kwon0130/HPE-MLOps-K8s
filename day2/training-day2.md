@@ -6,7 +6,7 @@
 2. [OIDC방식과 SAML방식](./2-oidc-saml.md)
 3. [주요 모니터링 솔루션](./3-monitoring.md)
 4. [Grafana + Prometheus](./4-grafana-prometheus.md)
-5. []()
+5. [주요 로깅 솔루션](5-logging.md)
 6. []()
 
 ---
