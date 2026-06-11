@@ -8,3 +8,4 @@
 4. [Gitlab을 이용한 Chart Repo 생성 방법](./4-chart-repo-in-gitlab.md)
 5. [ArgoCD와 멀티 클러스터](./5-argocd-multi-cluster.md)
 6. [3일차 실습](./6-hands-on.md)
+7. [참조: Gitlab-CI 예제](./7-gitlab-ci-example.md)
