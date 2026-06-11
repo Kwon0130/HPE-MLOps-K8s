@@ -702,6 +702,75 @@ EOF
 watch kubectl get all -n keycloak
 ```
 
+- https://keycloak.mlops.baynex.kr
+- id : admin
+- pw : admin
+
+1. Realm 변경 -> mlops
+2. Clients 메뉴에서 client 생성
+   1. Client ID: argocd
+   2. Client authentication: On
+   3. Valid redirect URIs : https://argocd.mlops.baynex.kr/auth/callback 입력 후 Save
+   4. Credentials 탭에서 Client Secret 확인
+
+## argo-cd
+
+```bash
+helm repo add argo https://argoproj.github.io/argo-helm
+helm repo update argo
+helm search repo argo
+```
+
+```bash
+helm upgrade argocd argo/argo-cd \
+  --version 9.5.20 \
+  --install \
+  --namespace argocd \
+  --create-namespace \
+  --set global.domain="argocd.mlops.baynex.kr" \
+  --set configs.params."server\.insecure"=true
+```
+
+```bash
+cat << EOF | kubectl -n argocd apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "argocd.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: argocd-server
+      port: 80
+EOF
+```
+
+```bash
+watch kubectl get all -n argocd
+
+helm get values argocd -n argocd
+```
+
+```bash
+echo Username: admin
+echo Password: $(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)
+```
+
+- https://argocd.mlops.baynex.kr
+- id : admin
+- pw : gOmPBz7IuEQvdAVY
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
