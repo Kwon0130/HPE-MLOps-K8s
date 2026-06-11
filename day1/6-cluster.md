@@ -520,6 +520,188 @@ watch kubectl get all -n postgres-operator
 helm get values postgres-operator -n postgres-operator
 ```
 
+## Keycloak
+
+### postgres
+
+```bash
+kubectl create namespace keycloak
+
+cat <<EOF | kubectl -n keycloak apply -f -
+---
+apiVersion: "acid.zalan.do/v1"
+kind: postgresql
+metadata:
+  name: keycloak-db-postgresql
+spec:
+  teamId: "keycloak"
+  volume:
+    size: 20Gi
+  numberOfInstances: 2
+  enableMasterLoadBalancer: true
+  enableReplicaLoadBalancer: false
+  allowedSourceRanges:
+    - 0.0.0.0/0
+  users:
+    keycloak:  # database owner
+    - superuser
+    - createdb
+    foo_user: []  # role for application foo
+  databases:
+    keycloak: keycloak  # dbname: owner
+  preparedDatabases:
+    bar: {}
+  postgresql:
+    version: "17"
+EOF
+
+watch kubectl get all -n keycloak
+```
+
+### with tls - Yaml
+
+```yaml
+cat <<EOF | kubectl -n keycloak apply -f -
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  labels:
+    app: keycloak
+spec:
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: http
+      name: http
+  selector:
+    app: keycloak
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: keycloak
+  name: keycloak-discovery
+spec:
+  selector:
+    app: keycloak
+  clusterIP: None
+  type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: keycloak-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "keycloak.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: keycloak
+      port: 8080
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak
+  labels:
+    app: keycloak
+spec:
+  serviceName: keycloak-discovery
+  replicas: 2
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.6.3
+          args: ["start"]
+          env:
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: "admin"
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              value: "admin"
+            - name: KC_PROXY_HEADERS
+              value: "xforwarded"
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_HOSTNAME_STRICT
+              value: "false"
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: 'KC_CACHE'
+              value: 'ispn'
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: JAVA_OPTS_APPEND
+              value: '-Djgroups.bind.address=\$(POD_IP)'
+            - name: 'KC_DB_URL_DATABASE'
+              value: 'keycloak'
+            - name: 'KC_DB_URL_HOST'
+              value: 'keycloak-db-postgresql'
+            - name: 'KC_DB'
+              value: 'postgres'
+            - name: 'KC_DB_PASSWORD'
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak.keycloak-db-postgresql.credentials.postgresql.acid.zalan.do
+                  key: password
+            - name: 'KC_DB_USERNAME'
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak.keycloak-db-postgresql.credentials.postgresql.acid.zalan.do
+                  key: username
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: 9000
+            periodSeconds: 1
+            failureThreshold: 600
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 9000
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 9000
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            limits:
+              cpu: 2000m
+              memory: 2000Mi
+            requests:
+              cpu: 500m
+              memory: 1700Mi
+EOF
+
+watch kubectl get all -n keycloak
+```
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
