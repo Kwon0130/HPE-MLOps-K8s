@@ -8,13 +8,6 @@
 4. [Grafana + Prometheus](./4-grafana-prometheus.md)
 5. [주요 로깅 솔루션](./5-logging.md)
 6. [Loki + Fluentbit](./6-loki-fluentbit.md)
-
----
-
-## keycloak의 사용이유
-
-## saml, oidc 방식 차이, oidc를 주로 사용하는 이유
-
-## 보편적으로 grafana + prometheus를 사용하는 이유
-
-## 로깅에서 loki와 elsaticsearch 차이, fluentbit과 logstash 차이
+7. [2일차 실습](./7-hands-on.md)
+8. [참조: Okta vs Okta+Keycloak](./8-okta-keycloak.md)
+9. [참조: Keycloak + ArgoCD RBAC 예제](./9-rbac-example.md)
