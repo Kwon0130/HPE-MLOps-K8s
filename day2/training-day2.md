@@ -3,7 +3,7 @@
 ## 목차
 
 1. [Keycloak의 사용이유](./1-keycloak.md)
-2. []()
+2. [OIDC방식과 SAML방식](./2-oidc-saml.md)
 3. []()
 4. []()
 5. []()
