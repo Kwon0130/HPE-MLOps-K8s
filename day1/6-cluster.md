@@ -498,6 +498,28 @@ watch kubectl get all -n csi-driver-nfs
 helm get values csi-driver-nfs -n csi-driver-nfs
 ```
 
+## postgres-operator
+
+```bash
+helm repo add postgres-operator-charts https://opensource.zalando.com/postgres-operator/charts/postgres-operator
+helm repo update postgres-operator-charts
+helm search repo postgres-operator-charts
+```
+
+```bash
+helm upgrade postgres-operator postgres-operator-charts/postgres-operator \
+  --version 1.15.1 \
+  --install \
+  --namespace postgres-operator \
+  --create-namespace
+```
+
+```bash
+watch kubectl get all -n postgres-operator
+
+helm get values postgres-operator -n postgres-operator
+```
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
