@@ -99,6 +99,8 @@ mkdir -p ~/.kube
 sudo cp /etc/rancher/rke2/rke2.yaml ~/.kube/config
 sudo chown $USER:$USER ~/.kube/config
 chmod 600 ~/.kube/config
+
+sudo ln -sf /var/lib/rancher/rke2/bin/kubectl /usr/local/bin/kubectl
 ```
 
 (optional) alias 및 자동완성 설정
@@ -110,7 +112,7 @@ cat <<'EOF' >> ~/.bashrc
 
 # kubectl alias
 alias k='kubectl'
-  
+
 # kubectl completion
 source <(kubectl completion bash)
 complete -o default -F __start_kubectl k
