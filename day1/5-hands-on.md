@@ -82,6 +82,20 @@ package 설치
 sudo mkdir -p /etc/rancher/rke2
 ```
 
+config 설정
+
+```sh
+sudo vi /etc/rancher/rke2/config.yaml
+```
+
+```yaml
+kube-proxy-arg:
+  - proxy-mode=ipvs
+  - ipvs-strict-arp=true
+disable:
+  - rke2-ingress-nginx
+```
+
 rke2 설치
 
 ```sh
@@ -322,6 +336,23 @@ kubectl delete pvc nfs-pvc-test
 > note: VirtualBox의 VM에 설치가 되므로 IPPool 구성은 생략
 
 ## NGINX Gateway Fabric 설치
+
+```bash
+# Gateway API 표준 CRD 설치
+kubectl kustomize https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/standard | kubectl apply -f -
+
+# Gateway Fabric 컨트롤러 설치
+helm upgrade --install ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
+    --create-namespace \
+    -n nginx-gateway \
+    --version 2.3.0
+```
+
+확인
+
+```sh
+kubectl get pod -n nginx-gateway
+```
 
 ---
 
