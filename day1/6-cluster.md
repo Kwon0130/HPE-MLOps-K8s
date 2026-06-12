@@ -794,6 +794,10 @@ echo Password: $(kubectl -n argocd get secret argocd-initial-admin-secret -o jso
 - id : admin
 - pw : gOmPBz7IuEQvdAVY
 
+- Keycloak 테스트 계정
+- id : argocd-admin
+- pw : argocd-admin
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
