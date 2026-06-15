@@ -500,6 +500,28 @@ watch kubectl get all -n csi-driver-nfs
 helm get values csi-driver-nfs -n csi-driver-nfs
 ```
 
+## redis-operator
+
+```bash
+helm repo add redis-operator https://spotahome.github.io/redis-operator
+helm repo update redis-operator
+helm search repo redis-operator
+```
+
+```bash
+helm upgrade redis-operator redis-operator/redis-operator \
+  --version 3.2.9 \
+  --install \
+  --namespace redis-operator \
+  --create-namespace
+```
+
+```bash
+watch kubectl get all -n redis-operator
+
+helm get values redis-operator -n redis-operator
+```
+
 ## postgres-operator
 
 ```bash
@@ -539,20 +561,17 @@ spec:
   teamId: "keycloak"
   volume:
     size: 20Gi
-  numberOfInstances: 2
-  enableMasterLoadBalancer: true
+  numberOfInstances: 3
+  enableMasterLoadBalancer: false
   enableReplicaLoadBalancer: false
   allowedSourceRanges:
     - 0.0.0.0/0
   users:
-    keycloak:  # database owner
+    keycloak:
     - superuser
     - createdb
-    foo_user: []  # role for application foo
   databases:
-    keycloak: keycloak  # dbname: owner
-  preparedDatabases:
-    bar: {}
+    keycloak: keycloak
   postgresql:
     version: "17"
 EOF
@@ -802,6 +821,71 @@ echo Password: $(kubectl -n argocd get secret argocd-initial-admin-secret -o jso
 
 ## gitlab
 
+### redis
+
+```bash
+kubectl create namespace gitlab
+
+cat <<EOF | kubectl -n gitlab apply -f -
+apiVersion: databases.spotahome.com/v1
+kind: RedisFailover
+metadata:
+  name: redisfailover
+spec:
+  sentinel:
+    replicas: 3
+    resources:
+      requests:
+        cpu: 100m
+      limits:
+        memory: 100Mi
+  redis:
+    replicas: 3
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
+      limits:
+        cpu: 400m
+        memory: 500Mi
+EOF
+
+watch kubectl get all -n gitlab
+```
+
+### postgres
+
+```bash
+cat <<EOF | kubectl -n gitlab apply -f -
+---
+apiVersion: "acid.zalan.do/v1"
+kind: postgresql
+metadata:
+  name: gitlab-db-postgresql
+spec:
+  teamId: "gitlab"
+  volume:
+    size: 20Gi
+  numberOfInstances: 3
+  enableMasterLoadBalancer: false
+  enableReplicaLoadBalancer: false
+  allowedSourceRanges:
+    - 0.0.0.0/0
+  users:
+    gitlab:
+    - superuser
+    - createdb
+  databases:
+    gitlab: gitlab
+  postgresql:
+    version: "17"
+EOF
+
+watch kubectl get all -n gitlab
+```
+
+### gitlab
+
 ```bash
 helm repo add gitlab https://charts.gitlab.io/
 helm repo update gitlab
@@ -809,10 +893,59 @@ helm search repo gitlab
 ```
 
 ```bash
+helm upgrade gitlab gitlab/gitlab \
+  --version 9.11.6 \
+  --install \
+  --namespace gitlab \
+  --create-namespace \
+  --set global.edition="ce" \
+  --set global.hosts.domain="mlops.baynex.kr" \
+  --set global.hosts.https=true \
+  --set global.ingress.configureCertmanager=false \
+  --set global.ingress.class="nginx" \
+  --set global.ingress.annotations."cert-manager\.io/cluster-issuer"="letsencrypt-prod" \
+  --set global.ingress.tls.enabled=true \
+  --set global.psql.host="gitlab-db-postgresql.gitlab.svc.cluster.local" \
+  --set global.psql.port=5432 \
+  --set global.psql.username="gitlab" \
+  --set global.psql.database="gitlab" \
+  --set global.psql.password.useSecret="true" \
+  --set global.psql.password.secret="gitlab.gitlab-db-postgresql.credentials.postgresql.acid.zalan.do" \
+  --set global.psql.password.key="password" \
+  --set global.redis.auth.enabled=false \
+  --set global.redis.host="mymaster" \
+  --set global.redis.port=6379 \
+  --set global.redis.sentinels[0].host="rfs-redisfailover.gitlab.svc.cluster.local" \
+  --set global.redis.sentinels[0].port=26379 \
+  --set gitlab.webservice.ingress.tls.secretName="gitlab.mlops.baynex.kr-tls" \
+  --set gitlab.gitlab-shell.service.type="LoadBalancer" \
+  --set gitlab.gitlab-shell.service.loadBalancerIP="192.168.2.31" \
+  --set registry.ingress.tls.secretName="registry.mlops.baynex.kr-tls" \
+  --set minio.ingress.tls.secretName="minio.mlops.baynex.kr-tls" \
+  --set gitlab.kas.ingress.tls.secretName="kas.mlops.baynex.kr-tls" \
+  --set installCertmanager=false \
+  --set certmanager.installCRDs=false \
+  --set nginx-ingress.enabled=false \
+  --set prometheus.install=false \
+  --set redis.install=false \
+  --set postgresql.install=false \
+  --set gitlab-runner.install=true
+```
+
+```bash
 watch kubectl get all -n gitlab
 
 helm get values gitlab -n gitlab
 ```
+
+```bash
+echo Username : root
+echo Password : $(kubectl get secret --namespace gitlab gitlab-gitlab-initial-root-password -o jsonpath="{.data.password}" | base64 -d)
+```
+
+- https://gitlab.mlops.baynex.kr
+- id : root
+- pw : B4iq231Nh9MBR58S4gV9c03LO4lwKMnKc000Mr3OShsKkuj9FqEFkr4pFFmkc5uQ
 
 ---
 
