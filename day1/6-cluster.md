@@ -335,7 +335,9 @@ EOF
 - https://gateway-api.sigs.k8s.io/guides/getting-started/
 
 ```bash
-kubectl kustomize https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/standard | kubectl apply -f -
+kubectl kustomize \
+"https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/experimental?ref=v2.6.3" \
+| kubectl apply --server-side -f -
 ```
 
 ```bash
@@ -797,6 +799,20 @@ echo Password: $(kubectl -n argocd get secret argocd-initial-admin-secret -o jso
 - Keycloak 테스트 계정
 - id : argocd-admin
 - pw : argocd-admin
+
+## gitlab
+
+```bash
+helm repo add gitlab https://charts.gitlab.io/
+helm repo update gitlab
+helm search repo gitlab
+```
+
+```bash
+watch kubectl get all -n gitlab
+
+helm get values gitlab -n gitlab
+```
 
 ---
 
