@@ -1063,6 +1063,62 @@ echo Password : $(kubectl get secret --namespace gitlab gitlab-gitlab-initial-ro
 - id : root
 - pw : B4iq231Nh9MBR58S4gV9c03LO4lwKMnKc000Mr3OShsKkuj9FqEFkr4pFFmkc5uQ
 
+## KubeRay
+
+```bash
+helm repo add kuberay https://ray-project.github.io/kuberay-helm/
+helm repo update kuberay
+helm search repo kuberay
+```
+
+### kuberay-operator
+
+```bash
+helm upgrade kuberay-operator kuberay/kuberay-operator \
+  --version 1.6.1 \
+  --install \
+  --namespace kuberay-operator \
+  --create-namespace
+```
+
+```bash
+watch kubectl get all -n kuberay-operator
+
+helm get values kuberay-operator -n kuberay-operator
+```
+
+### ray-cluster
+
+```bash
+helm upgrade ray-cluster kuberay/ray-cluster \
+  --version 1.6.1 \
+  --install \
+  --namespace ray-cluster \
+  --create-namespace \
+  --set head.enableInTreeAutoscaling=true \
+  --set head.resources.limits.cpu="2" \
+  --set head.resources.limits.memory="8G" \
+  --set head.resources.requests.cpu="2" \
+  --set head.resources.requests.memory="8G" \
+  --set worker.replicas=1 \
+  --set worker.minReplicas=1 \
+  --set worker.maxReplicas=3 \
+  --set worker.resources.limits.cpu="2" \
+  --set worker.resources.limits.memory="16G" \
+  --set worker.resources.requests.cpu="2" \
+  --set worker.resources.requests.memory="16G" \
+  --set service.type="LoadBalancer"
+```
+
+```bash
+watch kubectl get all -n ray-cluster
+
+helm get values ray-cluster -n ray-cluster
+```
+
+- url : http://192.168.2.31:8265
+- metrics : http://192.168.2.31:8080
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
