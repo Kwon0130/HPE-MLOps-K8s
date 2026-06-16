@@ -255,7 +255,7 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 
 ## Keycloak & ArgoCD OIDC 설정
 
-Realms 생성 
+#### Realms 생성 
 1. KeyCloack 접속 > Managee realms > Create realm
 2. Realm name : mlops 입력
 3. Enabled : On
@@ -263,9 +263,33 @@ Realms 생성
 #### 1번이미지
 
 
-admin 계정 생성
-manage realms > mlops 선택 > Users > Add user 클릭
-Required user actions 
+#### admin 계정 생성
+
+1. manage realms > master 선택 > Users > Add user 클릭
+
+Username : admin
+
+Create 클릭
+
+#### 2번 이미지
+
+2. Credentials > Set password 클릭
+Password : pw 지정
+
+Temporary : Off
+
+Save 클릭
+
+#### 3번 이미지 
+
+3. admin 계정 Role mapping 
+
+Users > admin > Role mapping > Assign role 클릭 > Realm roles 클릭
+
+admin 선택 > Assign 클릭
+
+#### 4번 이미지
+
 
 
 
