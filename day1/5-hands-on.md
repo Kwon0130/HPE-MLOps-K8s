@@ -339,8 +339,47 @@ kubectl delete pvc nfs-pvc-test
 ```
 
 ## MetalLB 설치
+```bash
+helm repo add metallb https://metallb.github.io/metallb
+helm repo update metallb
+helm search repo metallb
+```
 
-> note: VirtualBox의 VM에 설치가 되므로 IPPool 구성은 생략
+```bash
+helm upgrade metallb metallb/metallb \
+  --version 0.16.1 \
+  --install \
+  --namespace metallb-system \
+  --create-namespace
+
+watch kubectl get all -n metallb-system
+```
+
+```bash
+cat << EOF | kubectl apply -f -
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: ippool
+  namespace: metallb-system
+spec:
+  addresses:
+  - "192.168.2.1xx"
+  autoAssign: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: default
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+  - ippool
+  interfaces:
+  - eth0
+EOF
+```
+
 
 ## NGINX Gateway Fabric 설치
 
