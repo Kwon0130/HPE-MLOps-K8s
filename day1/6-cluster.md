@@ -884,6 +884,42 @@ EOF
 watch kubectl get all -n gitlab
 ```
 
+### with Keycloak
+
+1. Realm 변경 -> mlops
+2. Clients 메뉴에서 client 생성
+   1. Client ID: gitlab
+   2. Client authentication: On
+   3. Valid redirect URIs : https://gitlab.mlops.baynex.kr/users/auth/openid_connect/callback 입력 후 Save
+   4. Credentials 탭에서 Client Secret 확인
+
+```bash
+cat <<EOF | kubectl -n gitlab apply -f -
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitlab-keycloak-oauth2
+stringData:
+  provider: |
+    name: "openid_connect"
+    label: "Openid Connect"
+    args:
+      name: "openid_connect"
+      scope: ["openid","profile","email"]
+      response_type: "code"
+      issuer: "https://keycloak.mlops.baynex.kr/realms/mlops"
+      discovery: true
+      client_auth_method: "query"
+      uid_field: "preferred_username"
+      send_scope_to_token_endpoint: "true"
+      pkce: true
+      client_options:
+        identifier: "gitlab"
+        secret: "bx4zzNaRtIC3NSFgwtdXdXMsbhoLceBA"
+        redirect_uri: "https://gitlab.mlops.baynex.kr/users/auth/openid_connect/callback"
+EOF
+```
+
 ### gitlab
 
 ```bash
@@ -917,6 +953,12 @@ helm upgrade gitlab gitlab/gitlab \
   --set global.redis.port=6379 \
   --set global.redis.sentinels[0].host="rfs-redisfailover.gitlab.svc.cluster.local" \
   --set global.redis.sentinels[0].port=26379 \
+  --set global.appConfig.omniauth.enabled=true \
+  --set global.appConfig.omniauth.allowSingleSignOn[0]="openid_connect" \
+  --set global.appConfig.omniauth.blockAutoCreatedUsers=false \
+  --set global.appConfig.omniauth.externalProviders[0]="openid_connect" \
+  --set global.appConfig.omniauth.providers[0].secret="gitlab-keycloak-oauth2" \
+  --set global.appConfig.omniauth.providers[0].key="provider" \
   --set gitlab.webservice.ingress.tls.secretName="gitlab.mlops.baynex.kr-tls" \
   --set gitlab.gitlab-shell.service.type="LoadBalancer" \
   --set gitlab.gitlab-shell.service.loadBalancerIP="192.168.2.31" \
