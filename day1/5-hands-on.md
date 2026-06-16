@@ -4,6 +4,7 @@
 
 ### VPN
 [VPN 연결 가이드](https://docs.baynex.kr/vpn/windows_vpn/)
+- google 계정 로그인 필요
 ### MobaXterm Download
 [MobaXterm Download](https://mobaxterm.mobatek.net/download-home-edition.html)
 ## 환경
