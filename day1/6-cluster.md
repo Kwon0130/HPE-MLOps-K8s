@@ -345,7 +345,8 @@ helm upgrade ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
   --install \
   --namespace nginx-gateway \
   --create-namespace \
-  --version 2.6.3
+  --version 2.6.3 \
+  --set nginxGateway.gwAPIExperimentalFeatures.enable=true
 ```
 
 ```bash
@@ -929,6 +930,85 @@ helm search repo gitlab
 ```
 
 ```bash
+cat << EOF | kubectl -n gitlab apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gitlab-gateway
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  gatewayClassName: nginx
+  listeners:
+  - name: http-default
+    port: 80
+    protocol: HTTP
+    allowedRoutes:
+      namespaces:
+        from: Same
+  - name: gitlab-web
+    port: 443
+    protocol: HTTPS
+    hostname: gitlab.mlops.baynex.kr
+    allowedRoutes:
+      namespaces:
+        from: Same
+    tls:
+      certificateRefs:
+      - group: ""
+        kind: Secret
+        name: gitlab-tls
+      mode: Terminate
+  - name: registry-web
+    port: 443
+    protocol: HTTPS
+    hostname: registry.mlops.baynex.kr
+    allowedRoutes:
+      namespaces:
+        from: Same
+    tls:
+      certificateRefs:
+      - group: ""
+        kind: Secret
+        name: registry-tls
+      mode: Terminate
+  - name: kas-web
+    port: 443
+    protocol: HTTPS
+    hostname: kas.mlops.baynex.kr
+    allowedRoutes:
+      namespaces:
+        from: Same
+    tls:
+      certificateRefs:
+      - group: ""
+        kind: Secret
+        name: kas-tls
+      mode: Terminate
+  - name: minio-web
+    port: 443
+    protocol: HTTPS
+    hostname: minio.mlops.baynex.kr
+    allowedRoutes:
+      namespaces:
+        from: Same
+    tls:
+      certificateRefs:
+      - group: ""
+        kind: Secret
+        name: minio-tls
+      mode: Terminate
+  - name: gitlab-ssh
+    port: 22
+    protocol: TCP
+    allowedRoutes:
+      namespaces:
+        from: Same
+EOF
+```
+
+```bash
 helm upgrade gitlab gitlab/gitlab \
   --version 9.11.6 \
   --install \
@@ -937,10 +1017,11 @@ helm upgrade gitlab gitlab/gitlab \
   --set global.edition="ce" \
   --set global.hosts.domain="mlops.baynex.kr" \
   --set global.hosts.https=true \
+  --set global.gatewayApi.enabled=true \
+  --set global.gatewayApi.gatewayRef.name="gitlab-gateway" \
+  --set global.gatewayApi.gatewayRef.namespace="gitlab" \
   --set global.ingress.configureCertmanager=false \
-  --set global.ingress.class="nginx" \
-  --set global.ingress.annotations."cert-manager\.io/cluster-issuer"="letsencrypt-prod" \
-  --set global.ingress.tls.enabled=true \
+  --set global.ingress.enabled=false \
   --set global.psql.host="gitlab-db-postgresql.gitlab.svc.cluster.local" \
   --set global.psql.port=5432 \
   --set global.psql.username="gitlab" \
@@ -958,12 +1039,6 @@ helm upgrade gitlab gitlab/gitlab \
   --set global.appConfig.omniauth.blockAutoCreatedUsers=false \
   --set global.appConfig.omniauth.providers[0].secret="gitlab-keycloak-oauth2" \
   --set global.appConfig.omniauth.providers[0].key="provider" \
-  --set gitlab.webservice.ingress.tls.secretName="gitlab.mlops.baynex.kr-tls" \
-  --set gitlab.gitlab-shell.service.type="LoadBalancer" \
-  --set gitlab.gitlab-shell.service.loadBalancerIP="192.168.2.31" \
-  --set registry.ingress.tls.secretName="registry.mlops.baynex.kr-tls" \
-  --set minio.ingress.tls.secretName="minio.mlops.baynex.kr-tls" \
-  --set gitlab.kas.ingress.tls.secretName="kas.mlops.baynex.kr-tls" \
   --set installCertmanager=false \
   --set certmanager.installCRDs=false \
   --set nginx-ingress.enabled=false \
