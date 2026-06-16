@@ -73,7 +73,6 @@ sudo systemctl disable systemd-resolved --now
 sudo rm /etc/resolv.conf
 
 sudo tee /etc/resolv.conf > /dev/null <<EOF
-nameserver 192.168.2.x
 nameserver 8.8.8.8
 EOF
 
@@ -101,6 +100,19 @@ kube-proxy-arg:
   - ipvs-strict-arp=true
 disable:
   - rke2-ingress-nginx
+```
+
+registry 설정
+
+```sh
+sudo vi /etc/rancher/rke2/registries.yaml
+```
+
+```yaml
+mirrors:
+  "*":
+    endpoint:
+      - "https://registry.baynex.kr"
 ```
 
 rke2 설치
@@ -286,6 +298,11 @@ spec:
 EOF
 ```
 
+적용
+```sh
+kubectl apply -f nfs-pvc-test.yaml
+```
+
 확인
 
 ```
@@ -322,6 +339,11 @@ spec:
 EOF
 ```
 
+적용
+```sh
+kubectl apply -f nfs-test-pod.yaml
+```
+
 확인
 
 ```sh
@@ -339,6 +361,7 @@ kubectl delete pvc nfs-pvc-test
 ```
 
 ## MetalLB 설치
+
 ```bash
 helm repo add metallb https://metallb.github.io/metallb
 helm repo update metallb
@@ -364,7 +387,7 @@ metadata:
   namespace: metallb-system
 spec:
   addresses:
-  - "192.168.2.1xx"
+  - "192.168.2.1xx/32"
   autoAssign: true
 ---
 apiVersion: metallb.io/v1beta1
@@ -380,7 +403,6 @@ spec:
 EOF
 ```
 
-
 ## NGINX Gateway Fabric 설치
 
 ```bash
@@ -391,13 +413,42 @@ kubectl kustomize https://github.com/nginx/nginx-gateway-fabric/config/crd/gatew
 helm upgrade --install ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
     --create-namespace \
     -n nginx-gateway \
-    --version 2.3.0
+    --version 2.6.3
 ```
 
 확인
 
 ```sh
 kubectl get pod -n nginx-gateway
+```
+
+
+## Gateway 생성
+
+```sh
+cat << 'EOF' | kubectl apply -f -
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: nginx-gateway
+  namespace: nginx-gateway
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "{VM Hostname}.mlops.baynex.kr"
+      allowedRoutes:
+        namespaces:
+          from: All
+EOF
 ```
 
 ---
