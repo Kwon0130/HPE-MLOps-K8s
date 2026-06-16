@@ -16,7 +16,7 @@ VirtualBox에 다음과 같은 스펙의 VM 생성
 > Disk: 300GB  
 > Network: Host Network  
 > OS: Ubuntu 24.04  
-> Hostname: student-x
+> Hostname: student-x  
 > user: ubuntu
 
 ## 기본 작업
