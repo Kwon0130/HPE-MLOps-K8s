@@ -133,7 +133,7 @@ spec:
   http:
     httpEnabled: true
   hostname:
-    hostname: keycloak.hpe.local 
+    hostname: keycloak.192.168.1.65.sslip.io
     strict: false
   proxy:
     headers: xforwarded 
@@ -164,7 +164,7 @@ spec:
   - name: gateway 
     namespace: nginx-gateway
   hostnames:
-  - "keycloak.hpe.local"
+  - "keycloak.192.168.1.65.sslip.io"
   rules:
   - matches:
     - path:
@@ -227,7 +227,7 @@ spec:
   - name: gateway
     namespace: nginx-gateway
   hostnames:
-  - "argocd.hpe.local"
+  - "argocd.192.168.1.65.sslip.io"
   rules:
   - matches:
     - path:
@@ -238,6 +238,7 @@ spec:
       port: 80
 EOF
 ```
+
 ```bash
 kubectl apply -f argocd-route.yaml
 ```
@@ -282,15 +283,15 @@ Temporary : Off
 
 Save 클릭
 
-#### 3번 이미지 
 
-3. admin 계정 Role mapping 
+
+3. admin 계정 Role mapping
+![admin-role](images/4-key.png)
 
 Users > admin > Role mapping > Assign role 클릭 > Realm roles 클릭
 
 admin 선택 > Assign 클릭
 
-#### 4번 이미지
 
 
 
