@@ -727,13 +727,6 @@ watch kubectl get all -n keycloak
 - id : admin
 - pw : admin
 
-1. Realm 변경 -> mlops
-2. Clients 메뉴에서 client 생성
-   1. Client ID: argocd
-   2. Client authentication: On
-   3. Valid redirect URIs : https://argocd.mlops.baynex.kr/auth/callback 입력 후 Save
-   4. Credentials 탭에서 Client Secret 확인
-
 ## argo-cd
 
 ```bash
@@ -741,6 +734,13 @@ helm repo add argo https://argoproj.github.io/argo-helm
 helm repo update argo
 helm search repo argo
 ```
+
+1. Realm 변경 -> mlops
+2. Clients 메뉴에서 client 생성
+   1. Client ID: argocd
+   2. Client authentication: On
+   3. Valid redirect URIs : https://argocd.mlops.baynex.kr/auth/callback 입력 후 Save
+   4. Credentials 탭에서 Client Secret 확인
 
 ```bash
 tee argo-values.yaml <<EOF
@@ -956,7 +956,6 @@ helm upgrade gitlab gitlab/gitlab \
   --set global.appConfig.omniauth.enabled=true \
   --set global.appConfig.omniauth.allowSingleSignOn[0]="openid_connect" \
   --set global.appConfig.omniauth.blockAutoCreatedUsers=false \
-  --set global.appConfig.omniauth.externalProviders[0]="openid_connect" \
   --set global.appConfig.omniauth.providers[0].secret="gitlab-keycloak-oauth2" \
   --set global.appConfig.omniauth.providers[0].key="provider" \
   --set gitlab.webservice.ingress.tls.secretName="gitlab.mlops.baynex.kr-tls" \
