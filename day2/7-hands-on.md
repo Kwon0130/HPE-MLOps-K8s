@@ -7,7 +7,7 @@ namespace 생성
 kubectl create namespace my-keycloak-operator
 ```
 
-Kecloak 관련 CRD 설
+Kecloak 관련 CRD 설치
 ```bash
 kubectl apply -f https://raw.githubusercontent.com/keycloak/keycloak-k8s-resources/26.1.0/kubernetes/keycloaks.k8s.keycloak.org-v1.yml
 
@@ -194,8 +194,6 @@ helm repo update
 
 values.yaml 생성
 ```bash
-# 🎯 ArgoCD 공식 헬름 차트 전용 영구 저장 설계도 (values.yaml)
-
 global:
   # 필요 시 전역 도메인 설정
   domain: argocd.lih.local
@@ -216,7 +214,47 @@ helm upgrade --install argocd argo/argo-cd \
   --values values.yaml
 ```
 
+HTTPRoute 생성
+```bash
+cat <<'EOF' > argocd-route.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd-route
+  namespace: argocd
+spec:
+  parentRefs:
+  - name: gateway
+    namespace: nginx-gateway
+  hostnames:
+  - "argocd.hpe.local"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: argocd-server
+      port: 80
+EOF
+```
+```bash
+kubectl apply -f argocd-route.yaml
+```
 
+argoCD 초기 PW 조회
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo
+```
+
+1. 외부 PC의 hosts 파일에 VM_IP argocd.hpe.local 등록
+2. 브라우저에서 http://argocd.hpe.local 접속
+3. ID: admin / PW: 위에서 복호화된 텍스트 문장 입력 후 진입
+
+
+
+## Keycloak & ArgoCD OIDC 설정
+KeyCloack 접속 > Manager realms
 
 
 
