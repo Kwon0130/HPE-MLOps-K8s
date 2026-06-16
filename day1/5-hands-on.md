@@ -1,16 +1,22 @@
 # 1일차 실습
 
+## 사전 준비
+
+### VPN
+[VPN 연결 가이드](https://docs.baynex.kr/vpn/windows_vpn/)
+### MobaXterm Download
+[MobaXterm Download](https://mobaxterm.mobatek.net/download-home-edition.html)
 ## 환경
 
 VirtualBox에 다음과 같은 스펙의 VM 생성
 
-> CPU: x core  
+> CPU: 8 core  
 > Memory: 24GB  
-> Disk: 200GB  
+> Disk: 300GB  
 > Network: Host Network  
 > OS: Ubuntu 24.04  
-> Hostname: hpe-train-xx  
-> user: mlops
+> Hostname: student-x
+> user: ubuntu
 
 ## 기본 작업
 
