@@ -1099,6 +1099,206 @@ helm get values ray-cluster -n ray-cluster
 - url : http://192.168.2.31:8265
 - metrics : http://192.168.2.31:8080
 
+## MinIO
+
+- https://github.com/minio/minio/tree/master/helm/minio
+
+```bash
+helm repo add minio https://charts.min.io/
+helm repo update minio
+helm search repo minio
+```
+
+```bash
+helm upgrade minio minio/minio \
+    --version 5.4.0 \
+    --install \
+    --namespace minio \
+    --create-namespace \
+    --set mode=standalone \
+    --set rootUser="rootuser" \
+    --set rootPassword="rootpass123" \
+    --set replicas=1 \
+    --set persistence.size=50Gi \
+    --set service.type=ClusterIP \
+    --set consoleService.type=ClusterIP \
+    --set resources.requests.memory=1Gi
+```
+
+```bash
+cat << EOF | kubectl -n minio apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: minio-api-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "minio-api.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: minio
+      port: 9000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: minio-console-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "minio-console.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: minio-console
+      port: 9001
+EOF
+```
+
+```bash
+watch kubectl get all -n minio
+
+helm get values minio -n minio
+```
+
+### MinIO Console
+
+- https://minio-console.mlops.baynex.kr
+- Username : rootuser
+- Password : rootpass123
+
+### MinIO API
+
+- https://minio-api.mlops.baynex.kr
+- Buckets : mlflow
+- Access Key : bIniepskVvNb3eaGuC67
+- Secret Key : UyMznIqSEL0sjhTecWEgkYLYcKHkWDKvFojlRAgi
+
+## MLflow
+
+```bash
+helm repo add community-charts https://community-charts.github.io/helm-charts
+helm repo update community-charts
+helm search repo community-charts
+```
+
+```bash
+kubectl create namespace mlflow
+
+cat <<EOF | kubectl -n mlflow apply -f -
+---
+apiVersion: "acid.zalan.do/v1"
+kind: postgresql
+metadata:
+  name: mlflow-db-postgresql
+spec:
+  teamId: "mlflow"
+  volume:
+    size: 20Gi
+  numberOfInstances: 3
+  enableMasterLoadBalancer: false
+  enableReplicaLoadBalancer: false
+  allowedSourceRanges:
+    - 0.0.0.0/0
+  users:
+    mlflow:
+      - superuser
+      - createdb
+    mlflow_auth:
+      - superuser
+      - createdb
+  databases:
+    mlflow: mlflow
+    mlflow_auth: mlflow_auth
+  postgresql:
+    version: "17"
+EOF
+
+watch kubectl get all -n mlflow
+```
+
+```bash
+helm upgrade mlflow community-charts/mlflow \
+  --version 1.8.5 \
+  --install \
+  --namespace mlflow \
+  --create-namespace \
+  --set service.type=ClusterIP \
+  --set backendStore.databaseMigration=true \
+  --set backendStore.postgres.enabled=true \
+  --set backendStore.postgres.host=mlflow-db-postgresql \
+  --set backendStore.postgres.port=5432 \
+  --set backendStore.postgres.database=mlflow \
+  --set backendStore.existingDatabaseSecret.name="mlflow.mlflow-db-postgresql.credentials.postgresql.acid.zalan.do" \
+  --set backendStore.existingDatabaseSecret.usernameKey=username \
+  --set backendStore.existingDatabaseSecret.passwordKey=password \
+  --set artifactRoot.s3.enabled=true \
+  --set artifactRoot.s3.bucket="mlflow" \
+  --set artifactRoot.s3.awsAccessKeyId="bIniepskVvNb3eaGuC67" \
+  --set artifactRoot.s3.awsSecretAccessKey="UyMznIqSEL0sjhTecWEgkYLYcKHkWDKvFojlRAgi" \
+  --set auth.enabled=false \
+  --set auth.adminUsername="admin" \
+  --set auth.adminPassword="adminPassword" \
+  --set auth.postgres.enabled=true \
+  --set auth.postgres.host=mlflow-db-postgresql \
+  --set auth.postgres.port=5432 \
+  --set auth.postgres.database=mlflow_auth \
+  --set auth.postgres.existingSecret.name="mlflow-auth.mlflow-db-postgresql.credentials.postgresql.acid.zalan.do" \
+  --set auth.postgres.existingSecret.usernameKey=username \
+  --set auth.postgres.existingSecret.passwordKey=password \
+  --set extraEnvVars.MLFLOW_S3_ENDPOINT_URL="https://minio-api.mlops.baynex.kr" \
+  --set extraEnvVars.MLFLOW_SERVER_DISABLE_SECURITY_MIDDLEWARE=true \
+  --set ingress.enabled=false
+```
+
+```bash
+cat << EOF | kubectl -n mlflow apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mlflow-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "mlflow.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: mlflow
+      port: 80
+EOF
+```
+
+```bash
+watch kubectl get all -n mlflow
+
+helm get values mlflow -n mlflow
+```
+
+- url : https://mlflow.mlops.baynex.kr
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
