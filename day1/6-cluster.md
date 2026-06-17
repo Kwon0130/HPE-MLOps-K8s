@@ -767,38 +767,18 @@ EOF
 
 ```bash
 helm upgrade argocd argo/argo-cd \
-  --version 9.5.20 \
+  --version 9.5.21 \
   --install \
   --namespace argocd \
   --create-namespace \
   --set global.domain="argocd.mlops.baynex.kr" \
   --set configs.params."server\.insecure"=true \
+  --set server.httproute.enabled=true \
+  --set server.httproute.parentRefs[0].name="nginx-gateway" \
+  --set server.httproute.parentRefs[0].namespace="nginx-gateway" \
+  --set server.httproute.parentRefs[0].sectionName="https" \
+  --set server.httproute.hostnames[0]="argocd.mlops.baynex.kr" \
   -f argo-values.yaml
-```
-
-```bash
-cat << EOF | kubectl -n argocd apply -f -
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: argocd-httproute
-spec:
-  parentRefs:
-  - name: nginx-gateway
-    sectionName: https
-    namespace: nginx-gateway
-  hostnames:
-  - "argocd.mlops.baynex.kr"
-  rules:
-  - matches:
-    - path:
-        type: PathPrefix
-        value: /
-    backendRefs:
-    - name: argocd-server
-      port: 80
-EOF
 ```
 
 ```bash
