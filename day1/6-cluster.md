@@ -1299,6 +1299,110 @@ helm get values mlflow -n mlflow
 
 - url : https://mlflow.mlops.baynex.kr
 
+## Airflow
+
+```bash
+helm repo add apache-airflow https://airflow.apache.org
+helm repo update apache-airflow
+helm search repo apache-airflow
+```
+
+```bash
+helm pull apache-airflow/airflow \
+  --version 1.22.0
+```
+
+```bash
+kubectl create ns airflow
+
+cat <<EOF | kubectl -n airflow apply -f -
+---
+apiVersion: "acid.zalan.do/v1"
+kind: postgresql
+metadata:
+  name: airflow-db-postgresql
+spec:
+  teamId: "airflow"
+  volume:
+    size: 20Gi
+  numberOfInstances: 3
+  enableMasterLoadBalancer: false
+  enableReplicaLoadBalancer: false
+  allowedSourceRanges:
+    - 0.0.0.0/0
+  users:
+    airflow:
+      - superuser
+      - createdb
+  databases:
+    airflow: airflow
+  postgresql:
+    version: "17"
+EOF
+
+export PASSWORD=$(kubectl get secret --namespace airflow airflow.airflow-db-postgresql.credentials.postgresql.acid.zalan.do -o jsonpath="{.data.password}" | base64 -d)
+
+kubectl create secret generic airflow-db-url -n airflow \
+  --from-literal=connection="postgresql://airflow:$PASSWORD@airflow-db-postgresql:5432/airflow"
+
+kubectl create secret generic api-secret -n airflow \
+  --from-literal="api-secret-key=$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+```
+
+#### Without gitSync
+
+```bash
+helm upgrade airflow apache-airflow/airflow \
+  --version 1.22.0 \
+  --install \
+  --namespace airflow \
+  --create-namespace \
+  --set useStandardNaming=true \
+  --set data.metadataSecretName="airflow-db-url" \
+  --set apiSecretKeySecretName="api-secret" \
+  --set createUserJob.useHelmHooks=false \
+  --set createUserJob.applyCustomEnv=false \
+  --set migrateDatabaseJob.useHelmHooks=false \
+  --set migrateDatabaseJob.applyCustomEnv=false \
+  --set pgbouncer.enabled=true \
+  --set postgresql.enabled=false
+```
+
+```bash
+cat << EOF | kubectl -n airflow apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: airflow-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "airflow.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: airflow-api-server
+      port: 8080
+EOF
+```
+
+```bash
+watch kubectl get all -n airflow
+
+helm get values airflow -n airflow
+```
+
+- url : https://airflow.mlops.baynex.kr
+- id : admin
+- pw : admin
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
