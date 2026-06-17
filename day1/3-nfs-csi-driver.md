@@ -223,7 +223,3 @@ helm uninstall csi-driver-nfs -n kube-system
 - **왜 NFS인가**: RWX(다중 노드 동시 쓰기) 네이티브 지원 + 단순/보편/저비용 + 디렉터리 생성만으로 끝나는 가벼운 동적 프로비저닝. 단, 고IOPS·DB엔 부적합하고 NFS 서버 SPOF에 유의.
 - **NFS vs SAN**: NFS=공유 파일시스템(RWX, 협업/공유에 강함), SAN=전용 블록 디바이스(RWO, 저지연·고IOPS·DB에 강함).
 - **설치 핵심**: ① NFS 서버 + 노드 nfs 클라이언트 준비 → ② kubectl 스크립트 또는 Helm(`--version 4.13.2`)으로 드라이버 설치 → ③ `server`/`share` 지정한 StorageClass 생성 → ④ RWX PVC로 검증.
-
----
-
-[목차로 돌아가기](./training-day1.md)

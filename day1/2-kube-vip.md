@@ -216,7 +216,3 @@ kube-vip은 VIP를 한 노드에 띄우는 것을 넘어, **API 트래픽을 모
 
 kubevip를 활용한 API HA 구성 방식 사례
 ![kubevip](./image/kubevip.png)
-
----
-
-[목차로 돌아가기](./training-day1.md)

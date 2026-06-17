@@ -224,7 +224,3 @@ Gateway API는 annotation 더미가 아니라 **타입이 명확한 CRD**로 모
 | **Ingress 비권장 이유** | Ingress API는 feature-frozen(제거는 아님)이고 대표 컨트롤러 ingress-nginx가 2026년 3월 EOL. annotation 비표준성·snippet 보안 부채·CVE·status 부재·HTTP 한정 등 모델 한계로 Gateway API로 전환 권고 |
 
 > **한 줄 결론**: 베어메탈에서 MetalLB는 "외부에서 닿을 IP"를, NGINX Gateway Fabric은 "그 IP로 들어온 요청의 L7 라우팅"을 담당합니다. Ingress 자체가 즉시 사라지는 것은 아니지만 기능이 동결되었고 가장 많이 쓰이던 ingress-nginx가 EOL에 도달했으므로, 신규 구성은 처음부터 Gateway API(NGF 등) 기반으로 가는 것이 권장됩니다.
-
----
-
-[목차로 돌아가기](./training-day1.md)
