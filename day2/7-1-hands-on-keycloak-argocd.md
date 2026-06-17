@@ -259,7 +259,7 @@ helm get values argocd -n argocd
 
 ## 연동
 ### Realm 
-![[Pasted image 20260617095017.png]]
+![Keycloak realm creation](./images/7-1-01-keycloak-create-realm.png)
 - Manager realms
 - Create realm
 - name: mlops 생성
@@ -267,15 +267,15 @@ helm get values argocd -n argocd
 ### Client
 Client -> Create Client
 
-![[Pasted image 20260617101925.png]]
+![Keycloak client creation](./images/7-1-02-keycloak-create-client.png)
 - Client ID: argocd
 - Next
 
-![[Pasted image 20260617101940.png]]
+![Keycloak client authentication](./images/7-1-03-keycloak-client-authentication.png)
 - Client authentication **On**
 - Next
 
-![[Pasted image 20260617102128.png]]
+![Keycloak valid redirect URI](./images/7-1-04-keycloak-valid-redirect-uri.png)
 - Validation: `http://argocd.{hostname}.mlops.baynex.kr/auth/callback`
 - Save
 ## RBAC
@@ -284,14 +284,14 @@ Client -> Create Client
 
 #### Group
 - Groups -> Create Group
-![[Pasted image 20260617102915.png]]
+![Keycloak group creation](./images/7-1-05-keycloak-create-groups.png)
 - argocd-web
 - argocd-was
 - argocd-db
 
 #### User
 - Users -> Create new user
-![[Pasted image 20260617103606.png]]
+![Keycloak user creation](./images/7-1-06-keycloak-create-user.png)
 - Email verified **On**
 - Groups -> Join Groups 클릭하여 생성한 그룹에 맞게 join
 	- `argocd-web:user-web`
@@ -299,26 +299,26 @@ Client -> Create Client
 	- `argocd-db:user-db`
 
 - 각 User 생성이 되고나서 Credentials (password) 설정
-![[Pasted image 20260617103831.png]]
-![[Pasted image 20260617103850.png]]
+![Keycloak user credentials](./images/7-1-07-keycloak-user-credentials.png)
+![Keycloak password setup](./images/7-1-08-keycloak-set-password.png)
 - Password: `hpetrain`
 - Test 환경에서는 `Temporary` **Off** 권장
 
 #### Groups Mapper
 groups 생성
-![[Pasted image 20260617141033.png]]
+![Keycloak client scope creation](./images/7-1-09-keycloak-create-client-scope.png)
 - Client Scope -> Create client scope
 
-![[Pasted image 20260617142144.png]]
+![Keycloak add client scope](./images/7-1-10-keycloak-add-client-scope.png)
 - Client -> argocd -> Client Scope -> Add client scope 선택
-![[Pasted image 20260617142236.png]]
+![Keycloak default client scope](./images/7-1-11-keycloak-default-client-scope.png)
 - groups 체크 -> Default  선택 
 
 
-![[Pasted image 20260617142406.png]]
+![Keycloak group membership mapper](./images/7-1-12-keycloak-group-membership-mapper.png)
 - Client Scopes -> Groups -> Mappers -> Configure a new mapper 선택 후 Group membership 선택
 
-![[Pasted image 20260617111124.png]]
+![Keycloak groups mapper settings](./images/7-1-13-keycloak-groups-mapper-settings.png)
 - name: groups
 - token claim name: groups
 - Full group path - off
@@ -328,10 +328,10 @@ groups 생성
 
 ### Argocd 설정
 - Keycloak과 Argocd 연동을 위해 Client Secret 값이 필요
-![[Pasted image 20260617105632.png]]
+![Keycloak client credentials](./images/7-1-14-keycloak-client-credentials.png)
 - Clients -> argocd 선택
 
-![[Pasted image 20260617105715.png]]
+![Keycloak client secret](./images/7-1-15-keycloak-client-secret.png)
 Credentials -> `Client Secret` Copy
 
 ---
@@ -515,25 +515,25 @@ kubectl apply -f argocd-rbac-projects.yaml
 
 ### ArgoCD Repositories 생성
 - Settings -> Repositories -> Connect repo
-![[Pasted image 20260617132303.png]]
+![ArgoCD repository connection](./images/7-1-16-argocd-connect-repository.png)
 - VIA HTTP/HTTPS 선택
 - Projects 선택
 - `https://gitlab.mlops.baynex.kr/hjkim/mlops-train.git` 입력 후 Connect
 
 ### ArgoCD Application 생성
 - Applications -> NEW APP
-![[Pasted image 20260617152438.png]]
+![ArgoCD new application](./images/7-1-17-argocd-new-application.png)
 - Application Name
 	- web-nginx / was-nginx / db-nginx
 - Project Name
 	- web / was / db
 - AUTO-CREATE NAMESPACE 체크
 
-![[Pasted image 20260617152732.png]]
+![ArgoCD application source](./images/7-1-18-argocd-application-source.png)
 - Source
 	- Repository URL - `https://gitlab.mlops.baynex.kr/hjkim/mlops-train.git`
 	- Path - `day2/nginx`
-![[Pasted image 20260617152828.png]]
+![ArgoCD application destination](./images/7-1-19-argocd-application-destination.png)
 - Destination
 	- Cluster URL - `https://kubernetes.default.svc`
 	- Namespace - web-nginx / was-nginx / db-nginx
