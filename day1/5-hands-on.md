@@ -438,6 +438,7 @@ spec:
     - name: http
       port: 80
       protocol: HTTP
+      hostname: "{VM Hostname}.mlops.baynex.kr"
       allowedRoutes:
         namespaces:
           from: All
