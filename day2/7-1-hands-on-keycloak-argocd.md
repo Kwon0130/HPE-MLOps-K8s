@@ -96,7 +96,7 @@ spec:
     namespace: nginx-gateway
     sectionName: http
   hostnames:
-  - "keycloak.student-14.mlops.baynex.kr"
+  - "keycloak.{hostname}.mlops.baynex.kr"
   rules:
   - matches:
     - path:
@@ -231,7 +231,7 @@ spec:
     sectionName: http
     namespace: nginx-gateway
   hostnames:
-  - "argocd.student-14.mlops.baynex.kr"
+  - "argocd.{hostname}.mlops.baynex.kr"
   rules:
   - matches:
     - path:
