@@ -25,7 +25,7 @@ Visibility Level  : Public
 Create project
 
 
-### 1번 이미지 
+![gitlab](images/gitlab-1.png)
 
 
 ### Repository main Branch Protect 제거
@@ -33,7 +33,7 @@ Create project
 
 모든 Repository 적용
 
-### 2번 이미지
+![gitlab](images/gitlab-2.png)
 
 
 ## Repository Token 생성
@@ -51,8 +51,9 @@ Create
 
 Token Value 기록
 
-모든 Repository 적용
+Helm Chart Repository도 Token 생성
 
+![gitlab](images/gitlab-3.png)
 
 ## Repository 원격 주소 연동
 디렉토리 생성
