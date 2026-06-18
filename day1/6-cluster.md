@@ -1403,6 +1403,145 @@ helm get values airflow -n airflow
 - id : admin
 - pw : admin
 
+## Loki
+
+```bash
+helm repo add grafana https://grafana.github.io/helm-charts
+helm repo update grafana
+helm search repo grafana
+```
+
+```bash
+helm upgrade loki grafana/loki \
+  --version 7.0.0 \
+  --install \
+  --namespace loki \
+  --create-namespace \
+  --set global.dnsService="rke2-coredns-rke2-coredns" \
+  --set deploymentMode="SingleBinary" \
+  --set loki.auth_enabled=false \
+  --set loki.commonConfig.replication_factor=1 \
+  --set loki.storage.type="s3" \
+  --set loki.schemaConfig.configs[0].from="2024-04-01" \
+  --set loki.schemaConfig.configs[0].store="tsdb" \
+  --set loki.schemaConfig.configs[0].object_store="s3" \
+  --set loki.schemaConfig.configs[0].schema="v13" \
+  --set loki.schemaConfig.configs[0].index.prefix="loki_index_" \
+  --set loki.schemaConfig.configs[0].index.period="24h" \
+  --set loki.pattern_ingester.enabled=true \
+  --set gateway.enabled=true \
+  --set singleBinary.replicas=1 \
+  --set write.replicas=0 \
+  --set read.replicas=0 \
+  --set backend.replicas=0 \
+  --set minio.enabled=true
+```
+
+```bash
+watch kubectl get all -n loki
+
+helm get values loki -n loki
+```
+
+## Fluent
+
+```bash
+helm repo add fluent https://fluent.github.io/helm-charts
+helm repo update fluent
+helm search repo fluent
+```
+
+```bash
+helm upgrade fluent fluent/fluent-operator \
+  --version 4.2.0 \
+  --install \
+  --namespace fluent \
+  --create-namespace \
+  --set containerRuntime=containerd \
+  --set operator.resources.limits.memory=256Mi \
+  --set operator.resources.requests.memory=128Mi
+```
+
+```bash
+watch kubectl get all -n fluent
+
+helm get values fluent -n fluent
+```
+
+### Fluent - 활용
+
+> 주의 : 사전에 loki 가 배포되어 있어야 함.
+
+```bash
+cat <<'EOF' | kubectl apply -f -
+---
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: ClusterOutput
+metadata:
+  name: loki
+  labels:
+    fluentbit.fluent.io/enabled: "true"
+spec:
+  match: "*"
+  loki:
+    host: loki-gateway.loki.svc.cluster.local
+    port: 80
+    labels:
+      - job=fluentbit
+      - namespace=$kubernetes['namespace_name']
+      - container=$kubernetes['container_name']
+    autoKubernetesLabels: "on"
+EOF
+```
+
+## kube-prometheus-stack
+
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update prometheus-community
+helm search repo prometheus-community
+```
+
+```bash
+helm upgrade kube-prometheus-stack prometheus-community/kube-prometheus-stack \
+  --version 86.2.3 \
+  --install \
+  --namespace kube-prometheus-stack \
+  --create-namespace \
+  --set extraManifests[0].apiVersion="gateway.networking.k8s.io/v1" \
+  --set extraManifests[0].kind="HTTPRoute" \
+  --set extraManifests[0].metadata.name="grafana-httproute" \
+  --set extraManifests[0].metadata.namespace="kube-prometheus-stack" \
+  --set extraManifests[0].spec.parentRefs[0].name="nginx-gateway" \
+  --set extraManifests[0].spec.parentRefs[0].namespace="nginx-gateway" \
+  --set extraManifests[0].spec.parentRefs[0].sectionName="https" \
+  --set extraManifests[0].spec.hostnames[0]="grafana.mlops.baynex.kr" \
+  --set extraManifests[0].spec.rules[0].matches[0].path.type="PathPrefix" \
+  --set extraManifests[0].spec.rules[0].matches[0].path.value="/" \
+  --set extraManifests[0].spec.rules[0].backendRefs[0].name="kube-prometheus-stack-grafana" \
+  --set extraManifests[0].spec.rules[0].backendRefs[0].port=80 \
+  --set grafana.additionalDataSources[0].name="Loki" \
+  --set grafana.additionalDataSources[0].type="loki" \
+  --set grafana.additionalDataSources[0].access="proxy" \
+  --set grafana.additionalDataSources[0].url="http://loki-gateway.loki.svc.cluster.local" \
+  --set grafana.additionalDataSources[0].jsonData.maxLines=1000
+```
+
+```bash
+watch kubectl get all -n kube-prometheus-stack
+
+helm get values kube-prometheus-stack -n kube-prometheus-stack
+```
+
+```bash
+echo username : $(kubectl --namespace kube-prometheus-stack get secrets kube-prometheus-stack-grafana -o jsonpath="{.data.admin-user}" | base64 -d)
+echo password : $(kubectl --namespace kube-prometheus-stack get secrets kube-prometheus-stack-grafana -o jsonpath="{.data.admin-password}" | base64 -d)
+```
+
+- url : https://grafana.mlops.baynex.kr
+- id : admin
+- pw : 2d5H2t6f591hmiIsoLQKn5eQv3zAY9ofhltHScPQ
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
