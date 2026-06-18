@@ -159,8 +159,6 @@ mountOptions:
 kubectl apply -f storageclass-nfs.yaml
 ```
 
-> 볼륨 삭제 시 하위 디렉터리 처리 정책은 `delete`/`retain`/`archive` 중 선택할 수 있습니다(드라이버 기본값 `delete`).
-
 ### 3.6 PVC + 테스트 파드로 검증
 
 ```yaml

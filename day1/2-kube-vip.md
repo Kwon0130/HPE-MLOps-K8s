@@ -11,7 +11,8 @@ HA RKE2 클러스터는 **여러 개의 server(컨트롤플레인) 노드**가 �
 - `kube-apiserver` → **6443** (Kubernetes API)
 - RKE2 **supervisor / 등록(registration) 포트** → **9345** (노드 조인 시 사용)
 
-문제는 이 API를 사용하는 모든 클라이언트가 **하나의 안정적인 주소**를 필요로 한다는 점입니다.
+문제는 이 API를 사용하는 모든 클라이언트가 **하나의 안정적인 주소**를 필요로 한다는 점입니다.  
+예) 포탈 (k8s Rest API) -> kube-apiserver(6443 port)
 
 - `kubectl`(kubeconfig의 `server:` 필드)
 - 각 노드의 `kubelet`, `rke2-agent`

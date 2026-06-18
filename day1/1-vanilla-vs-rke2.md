@@ -1,180 +1,153 @@
-# Vanilla Kubernetes 와 RKE2 차이
-
-> "Kubernetes를 어떻게 설치하고, 무엇을 직접 구성해야 하며, 어떻게 운영(업그레이드/HA/보안)하는가"라는 설치·구성 운영 관점에서 두 방식을 비교합니다.
+# Vanilla K8s(Kubespray) vs RKE2 — 설치·관리 관점 비교
 
 ---
 
-## 1. 한눈에 보는 핵심 비교표
+## 1. 비교 관점
 
-| 항목               | Vanilla K8s (kubeadm)                                | RKE2                                                            |
-| ------------------ | ---------------------------------------------------- | --------------------------------------------------------------- |
-| 설치 방식          | `kubeadm init` / `kubeadm join` + 사전 준비 다수     | `curl ... \| sh` 또는 tarball + systemd 서비스                  |
-| 컨테이너 런타임    | 별도 설치 필요(containerd/CRI-O)                     | **containerd 내장** (별도 설치 불필요)                          |
-| 제어 플레인 구동   | static pod (kubeadm이 매니페스트 생성)               | **static pod** (rke2가 매니페스트 관리)                         |
-| kubelet/kube-proxy | OS 패키지로 별도 설치·버전 관리                      | **바이너리에 포함**, rke2가 관리                                |
-| etcd               | kubeadm이 static pod로 구성(또는 외부 etcd)          | **embedded etcd 내장**, 자동 부트스트랩                         |
-| CNI                | **미포함** — 직접 설치(Calico/Cilium/Flannel 등)     | **내장**(기본 Canal, 옵션 Cilium/Calico/Multus)                 |
-| Ingress            | 미포함                                               | **ingress-nginx 기본 번들**(비활성화 가능)                      |
-| 인증서 관리        | kubeadm이 생성, 갱신은 운영자 책임이 큼              | **자동 발급·자동 회전(rotation)**                               |
-| 보안 하드닝        | 기본값은 비강화. CIS 대응 수동                       | **CIS 벤치마크 기본 대응**, `profile: cis` 지원                 |
-| FIPS 140-2         | 별도 빌드/구성 필요                                  | **FIPS 검증 바이너리 제공**                                     |
-| 설정 방식          | `kubeadm` config(ClusterConfiguration 등)            | `/etc/rancher/rke2/config.yaml` 단일 파일                       |
-| 업그레이드         | `kubeadm upgrade` + 노드별 수동 절차                 | 바이너리 교체/스크립트, 또는 system-upgrade-controller로 자동화 |
-| HA(고가용성)       | 외부 LB + stacked/external etcd 직접 설계            | **server 노드 추가만으로 embedded etcd HA**                     |
-| 에어갭 설치        | 이미지·패키지 미러링 직접 구축                       | **공식 air-gap tarball + 이미지 번들 제공**                     |
-| 학습 난이도        | 높음(내부 동작 학습에 유리)                          | 중간(운영 표준화에 유리)                                        |
-| 적합 환경          | 학습/연구, 완전 커스터마이즈, 클라우드 매니지드 대안 | 온프레미스, 규제/보안 환경, 엣지, 표준화된 다중 클러스터        |
+|             | **Kubespray**              | RKE2                |
+| ----------- | -------------------------- | ------------------- |
+| 설치 방식   | **Ansible 기반 풀 자동화** | 번들 배포판(distro) |
+| 배포 종류   | **업스트림(vanilla) k8s**  | RKE2 distro         |
+| 자동화 수준 | 높음                       | 높음                |
+
+> 핵심: **Kubespray vs RKE2 = "업스트림을 Ansible로 자동 조립" vs "보안 강화 배포판을 단일 바이너리로 배포"** 의 대결입니다. 둘 다 HA·에어갭·업그레이드를 자동화하므로, 진짜 차이는 **유연성/벤더중립 vs 통합/보안기본** 으로 갈립니다.
 
 ---
 
-## 2. 설치 흐름 비교
+## 2. 두 방식의 본질
 
-### 2.1 Vanilla Kubernetes (kubeadm)
-
-설치 전에 운영자가 **직접** 처리해야 하는 사전 작업이 많습니다.
-
-```bash
-# 1) 커널/네트워크 사전 설정
-sudo modprobe overlay br_netfilter
-cat <<EOF | sudo tee /etc/sysctl.d/k8s.conf
-net.bridge.bridge-nf-call-iptables  = 1
-net.ipv4.ip_forward                 = 1
-EOF
-sudo sysctl --system
-
-# 2) swap 비활성화 (kubelet 요구사항)
-sudo swapoff -a
-
-# 3) 컨테이너 런타임 설치 (예: containerd) — 직접
-sudo apt-get install -y containerd
-containerd config default | sudo tee /etc/containerd/config.toml
-# SystemdCgroup = true 로 수정 필요
-
-# 4) kubeadm/kubelet/kubectl 설치 (저장소 등록 + 버전 핀)
-sudo apt-get install -y kubeadm kubelet kubectl
-
-# 5) 컨트롤플레인 부트스트랩
-sudo kubeadm init --pod-network-cidr=10.244.0.0/16
-
-# 6) CNI 별도 설치 (이걸 안 하면 노드가 NotReady)
-kubectl apply -f https://.../calico.yaml
-
-# 7) 워커 조인
-sudo kubeadm join <CP_IP>:6443 --token ... --discovery-token-ca-cert-hash ...
+```mermaid
+flowchart LR
+  subgraph KS["Kubespray"]
+    ctl["Ansible 컨트롤 노드<br/>(inventory + playbook)"]
+    ctl -->|SSH| n1["node 1 (upstream k8s)"]
+    ctl -->|SSH| n2["node 2"]
+    ctl -->|SSH| n3["node 3"]
+  end
+  subgraph RK["RKE2"]
+    b["단일 바이너리 + systemd"]
+    b --> s1["server (embedded etcd)"]
+    b --> s2["server"]
+    b --> a1["agent"]
+  end
 ```
 
-**특징**: 런타임, CNI, sysctl, swap, cgroup 드라이버 정합성 등 **각 레이어의 책임이 운영자에게** 있습니다. 하나라도 어긋나면 노드가 `NotReady`가 되며, 디버깅 과정에서 쿠버네티스 내부 구조를 깊이 이해하게 됩니다(학습 측면 장점).
+- **Kubespray**: Ansible 컨트롤 노드에서 inventory와 playbook으로 각 노드에 **업스트림 k8s 컴포넌트(내부적으로 kubeadm 사용)** 와 CNI·애드온을 설치. 순정 k8s를 받음.
+- **RKE2**: 각 노드에서 단일 바이너리(설치 스크립트)를 systemd 서비스로 기동. containerd·embedded etcd·CNI·CoreDNS·ingress가 **번들**로 함께 들어옴.
 
-### 2.2 RKE2
+---
+
+## 3. 설치·운영 흐름 비교
+
+### Kubespray
 
 ```bash
-# --- Server(첫 컨트롤플레인) 노드 ---
+# 1) Ansible 컨트롤 노드 준비 + 모든 노드 SSH 키 배포
+git clone https://github.com/kubernetes-sigs/kubespray
+pip install -r requirements.txt
+
+# 2) inventory 작성 (kube_control_plane / etcd / kube_node 그룹)
+cp -r inventory/sample inventory/mycluster
+# inventory/mycluster/hosts.yaml 편집
+
+# 3) 변수 설정 (k8s 버전, CNI, 런타임, 애드온 ...) - group_vars/
+
+# 4) 클러스터 배포 (멱등)
+ansible-playbook -i inventory/mycluster/hosts.yaml cluster.yml -b
+
+# Day2: 스케일/업그레이드/제거
+ansible-playbook ... scale.yml            # 노드 추가
+ansible-playbook ... upgrade-cluster.yml  # 버전 업그레이드
+ansible-playbook ... remove-node.yml      # 노드 제거
+```
+
+### RKE2
+
+```bash
+# server(첫 컨트롤플레인)
 curl -sfL https://get.rke2.io | sh -
-systemctl enable --now rke2-server.service
+systemctl enable --now rke2-server
 
-# kubeconfig / kubectl 위치
-export KUBECONFIG=/etc/rancher/rke2/rke2.yaml
-/var/lib/rancher/rke2/bin/kubectl get nodes
+# 추가 server/agent: config.yaml에 server/token 지정 후
+curl -sfL https://get.rke2.io | INSTALL_RKE2_TYPE=agent sh -
+systemctl enable --now rke2-agent
 
-# --- 추가 Server(HA) 또는 Agent(워커) 노드 ---
-curl -sfL https://get.rke2.io | INSTALL_RKE2_TYPE="agent" sh -
-# /etc/rancher/rke2/config.yaml 에 server, token 지정 후
-systemctl enable --now rke2-agent.service
+# 업그레이드: 바이너리 교체 또는 system-upgrade-controller(선언적)
 ```
 
-**특징**: containerd, etcd, CNI, ingress, CoreDNS, 인증서가 **하나의 설치 단위로 함께** 들어옵니다. swap/sysctl 등 상당 부분을 설치 과정에서 처리하므로 사전 준비 부담이 작습니다.
+> Kubespray는 **Ansible/SSH 숙련 + 변수 설계**가 전제, RKE2는 **systemd + config.yaml** 만으로 충분합니다.
 
 ---
 
-## 3. 컴포넌트 패키징 차이
+## 4. 핵심 비교표
 
-| 컴포넌트                                        | Vanilla                       | RKE2                                |
-| ----------------------------------------------- | ----------------------------- | ----------------------------------- |
-| 컨테이너 런타임                                 | 외부 설치·버전 독립 관리      | 내장 containerd                     |
-| kube-apiserver / scheduler / controller-manager | static pod                    | static pod (rke2 supervisor가 관리) |
-| etcd                                            | static pod 또는 외부 클러스터 | embedded etcd(자체 부트스트랩·백업) |
-| kubelet                                         | OS 데몬으로 별도 설치         | rke2 프로세스가 관리                |
-| CNI                                             | 직접 선택·설치                | 번들(기본 Canal)                    |
-| CoreDNS / metrics-server / ingress              | 별도 배포                     | 번들 매니페스트로 자동 배포         |
-
-## RKE2는 제어 플레인 컴포넌트를 **supervisor 프로세스**가 static pod로 감독하므로, 컴포넌트 버전 정합성·기동 순서를 배포판이 보장합니다. Vanilla는 이 정합성을 운영자가 검증해야 합니다.
-
----
-
-## 4. 설정(Configuration) 방식
-
-### 4.1 Vanilla - kubeadm config 객체
-
-```yaml
-# kubeadm-config.yaml
-apiVersion: kubeadm.k8s.io/v1beta4
-kind: ClusterConfiguration
-kubernetesVersion: v1.32.0
-networking:
-  podSubnet: 10.244.0.0/16
-controlPlaneEndpoint: "k8s-vip:6443"
----
-apiVersion: kubeadm.k8s.io/v1beta4
-kind: InitConfiguration
-# ...
-```
-
-여러 종류의 설정 객체(ClusterConfiguration, InitConfiguration, JoinConfiguration, KubeletConfiguration, KubeProxyConfiguration)를 조합합니다. 표현력은 높지만 구조가 분산되어 있습니다.
-
-### 4.2 RKE2 - 단일 config.yaml
-
-```yaml
-# /etc/rancher/rke2/config.yaml
-token: my-shared-secret
-tls-san:
-  - k8s-vip.example.com
-  - 10.0.0.10
-cni: cilium
-profile: cis # CIS 하드닝 프로파일
-disable:
-  - rke2-ingress-nginx # 번들 컴포넌트 선택적 비활성화
-node-label:
-  - "role=control-plane"
-kube-apiserver-arg:
-  - "audit-log-path=/var/log/kube-audit/audit.log"
-```
-
-대부분의 설정이 **한 파일**에 모이며, 컴포넌트별 추가 플래그는 `kube-apiserver-arg`, `kubelet-arg` 같은 패스스루(pass-through) 키로 주입합니다.
+| 항목             | Kubespray (vanilla k8s)                             | RKE2                                      |
+| ---------------- | --------------------------------------------------- | ----------------------------------------- |
+| 자동화 수단      | **Ansible playbook + inventory**                    | 단일 바이너리 + systemd                   |
+| 산출물           | **순정 업스트림 k8s**                               | RKE2 distro(번들)                         |
+| 컨테이너 런타임  | **선택**(containerd/CRI-O)                          | containerd 내장                           |
+| CNI              | **자유 선택**(Calico/Cilium/Flannel/kube-router...) | 번들(기본 Canal, Cilium/Calico 옵션)      |
+| etcd/제어플레인  | stacked 또는 external etcd, 직접 구성               | **embedded etcd 자동 쿼럼**               |
+| API HA           | LB 직접(노드 로컬 nginx/haproxy 옵션 또는 외부 LB)  | 등록 주소(VIP/LB) 필요                    |
+| 구성 모델        | **방대한 Ansible 변수**(최대 제어)                  | config.yaml(의견 있는 기본값)             |
+| 유연성           | **매우 높음**(거의 모든 것 선택)                    | 중간(번들 + 일부 교체/비활성)             |
+| 보안 하드닝      | 직접(변수로 일부 지원)                              | **CIS/FIPS 기본 강화**                    |
+| 업그레이드       | `upgrade-cluster.yml`(버전별 순차)                  | 바이너리 교체 / system-upgrade-controller |
+| 스케일           | `scale.yml`/`remove-node.yml`                       | 토큰으로 join/leave                       |
+| 에어갭           | 지원(오프라인 변수·미러)                            | 공식 tarball + 이미지 번들                |
+| 운영 전제        | **Ansible·SSH 숙련**                                | systemd 기본                              |
+| 생태계           | CNCF 커뮤니티(벤더 중립)                            | SUSE/Rancher(Fleet·Rancher 연계)          |
+| 멀티 배포 동일성 | 인벤토리로 다수 클러스터 재현                       | 스크립트/IaC로 재현                       |
 
 ---
 
-## 5. 업그레이드
+## 5. 차원별 상세
 
-- **Vanilla**: `kubeadm upgrade plan` → `kubeadm upgrade apply` 후, 각 노드에서 kubelet/kubectl 패키지를 수동 업그레이드하고 `drain`/`uncordon`을 직접 수행. 런타임·CNI 호환성도 별도 확인.
-- **RKE2**: 바이너리(또는 설치 스크립트) 재실행으로 교체하거나, **system-upgrade-controller** + `Plan` CRD로 노드 롤링 업그레이드를 선언적으로 자동화. Rancher로 관리 시 UI에서 일괄 처리.
+### 5.1 유연성 vs 통합
+
+- **Kubespray**: CNI·런타임·애드온·커널 파라미터까지 **변수로 거의 모두 선택**. 업스트림 순정이라 특정 기능/버전을 자유롭게 조합. 대신 **변수 표면이 방대**해 "무엇을 어떻게 설정할지"를 운영자가 더 많이 결정·검증해야 함.
+- **RKE2**: containerd·etcd·CNI·인증서·ingress를 **검증된 조합으로 번들**. 결정할 게 적어 빠르고 일관적이지만, 배포판의 선택을 수용(일부만 교체/비활성).
+
+### 5.2 벤더 중립 vs 생태계 정렬
+
+- **Kubespray**: CNCF 커뮤니티 프로젝트, **순정 업스트림 + 벤더 중립**. 특정 벤더에 묶이지 않음.
+- **RKE2**: SUSE/Rancher 배포판. CNCF 인증이지만 **Rancher/Fleet 생태계와 정렬**(멀티클러스터 관리·UI 업그레이드 등 이점, 동시에 생태계 친화).
+
+### 5.3 업그레이드·운영
+
+- **Kubespray**: `upgrade-cluster.yml`로 **버전별 순차 업그레이드**(스킵 불가, 단계적). Ansible 멱등성으로 재현성↑, 단 대규모에선 플레이북 실행 시간·검증 부담.
+- **RKE2**: 바이너리 교체 또는 **system-upgrade-controller**(클러스터 내 선언적 롤링), Rancher 연동 시 UI 일괄. 운영 단순.
+
+### 5.4 운영 전제·학습 곡선
+
+- **Kubespray**: **Ansible·SSH·인벤토리 설계** 역량 필요. IaC/자동화 팀이 있으면 강력.
+- **RKE2**: systemd·config.yaml 수준이면 충분 → 진입 장벽 낮음.
 
 ---
 
-## 6. HA 구성
+## 6. 선택 가이드
 
-- **Vanilla**: 외부 로드밸런서(또는 keepalived+haproxy)로 apiserver VIP를 구성하고, **stacked etcd** 또는 **external etcd** 토폴로지를 직접 설계·운영. etcd 백업/복구도 운영자 책임.
-- **RKE2**: 첫 server 노드 기동 후, 추가 server 노드가 같은 `token`/`server` 엔드포인트로 조인하면 **embedded etcd가 자동으로 쿼럼을 구성**(보통 3 server). etcd 스냅샷 자동 생성·복구 기능 내장. 앞단 VIP/LB는 여전히 필요.
+### Kubespray가 유리한 경우
+
+- **순정 업스트림 k8s**가 요구사항(특정 업스트림 기능/버전, 벤더 중립).
+- CNI·런타임·애드온을 **세밀하게 통제**하고 싶음.
+- 이미 **Ansible 기반 IaC** 운영 체계가 있고 다양한 환경(멀티 OS/클라우드/베어메탈)을 동일 인벤토리로 재현.
+- 특정 벤더 배포판에 묶이고 싶지 않음.
+
+### RKE2가 유리한 경우
+
+- **보안 컴플라이언스(CIS/FIPS/STIG)** 가 요구사항.
+- 설치·HA·업그레이드를 **최대한 단순·일관**하게, 빠르게.
+- **Rancher/Fleet** 로 다중 클러스터를 관리하거나 그 생태계를 활용.
+- Ansible 운영 역량보다 **systemd 기반 단순 운영**을 선호.
 
 ---
 
-## 7. 에어갭(air-gapped) 설치
+## 7. 요약
 
-- **Vanilla**: 이미지 레지스트리 미러링, OS 패키지 저장소 미러, CNI 이미지까지 **직접 수집·배포**.
-- **RKE2**: 공식 **air-gap tarball**과 이미지 번들(`rke2-images*.tar`)을 제공. 사설 레지스트리 설정(`registries.yaml`)으로 폐쇄망 배포가 표준화되어 있음.
+- **Kubespray vs RKE2**는 둘 다 HA·에어갭·업그레이드를 자동화하는 프로덕션 도구입니다.
+- **Kubespray** = Ansible로 **순정 업스트림 k8s**를 최대 유연성·벤더 중립으로 자동 조립. 대신 **변수 표면이 크고 Ansible 운영 역량**이 필요.
+- **RKE2** = 보안 강화 배포판을 **단일 바이너리로 통합·단순** 배포. 대신 배포판 결정을 수용하고 **SUSE/Rancher 생태계**와 정렬.
+- 선택축: **유연성·벤더중립(Kubespray)** vs **통합·보안기본·운영단순(RKE2)**.
 
----
-
-## 8. 의사결정 가이드
-
-**Vanilla Kubernetes가 적합한 경우**
-
-- 쿠버네티스 내부 동작을 깊이 학습/연구해야 할 때
-- 컴포넌트(런타임, CNI, etcd 토폴로지)를 완전히 커스터마이즈해야 할 때
-- 이미 강력한 자동화(IaC/Ansible)와 플랫폼 팀이 있어 모든 레이어를 직접 통제하고자 할 때
-
-**RKE2가 적합한 경우**
-
-- 온프레미스·엣지·폐쇄망에서 **표준화된 다중 클러스터**를 운영할 때
-- **CIS/FIPS/STIG** 등 보안 컴플라이언스가 요구사항일 때
-- 설치·HA·업그레이드·에어갭의 운영 부담을 줄이고 싶을 때
-- Rancher 생태계(Fleet, system-upgrade-controller 등)와 연계할 때
+> 한 줄 결론: 순정 업스트림을 세밀히 통제하고 Ansible IaC로 다양한 환경을 동일하게 재현해야 하면 **Kubespray**, 운영 단순성·Rancher 생태계가 중요하면 **RKE2**. 본 과정의 온프레미스·보안·멀티클러스터(common/dev/stg/prd) 맥락에서는 RKE2가 기본값으로 적합하지만, 벤더 중립·세밀 제어가 핵심 요건이면 Kubespray가 강력한 대안입니다.
