@@ -1508,6 +1508,11 @@ helm upgrade kube-prometheus-stack prometheus-community/kube-prometheus-stack \
   --install \
   --namespace kube-prometheus-stack \
   --create-namespace \
+  --set grafana.additionalDataSources[0].name="Loki" \
+  --set grafana.additionalDataSources[0].type="loki" \
+  --set grafana.additionalDataSources[0].access="proxy" \
+  --set grafana.additionalDataSources[0].url="http://loki-gateway.loki.svc.cluster.local" \
+  --set grafana.additionalDataSources[0].jsonData.maxLines=1000 \
   --set extraManifests[0].apiVersion="gateway.networking.k8s.io/v1" \
   --set extraManifests[0].kind="HTTPRoute" \
   --set extraManifests[0].metadata.name="grafana-httproute" \
@@ -1519,12 +1524,7 @@ helm upgrade kube-prometheus-stack prometheus-community/kube-prometheus-stack \
   --set extraManifests[0].spec.rules[0].matches[0].path.type="PathPrefix" \
   --set extraManifests[0].spec.rules[0].matches[0].path.value="/" \
   --set extraManifests[0].spec.rules[0].backendRefs[0].name="kube-prometheus-stack-grafana" \
-  --set extraManifests[0].spec.rules[0].backendRefs[0].port=80 \
-  --set grafana.additionalDataSources[0].name="Loki" \
-  --set grafana.additionalDataSources[0].type="loki" \
-  --set grafana.additionalDataSources[0].access="proxy" \
-  --set grafana.additionalDataSources[0].url="http://loki-gateway.loki.svc.cluster.local" \
-  --set grafana.additionalDataSources[0].jsonData.maxLines=1000
+  --set extraManifests[0].spec.rules[0].backendRefs[0].port=80
 ```
 
 ```bash
