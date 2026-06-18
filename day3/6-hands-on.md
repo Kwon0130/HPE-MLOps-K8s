@@ -98,12 +98,17 @@ mkdir -p ~/gitlab/{hostname}-helm-repo
 
 - 원격주소 url은 repository README.md 참고
 ```bash
-cd /gitlab/{hostname}-nginx-repo
-git remote add origin https://leeinhong9512:{repo_token}@gitlab.mlops.baynex.kr/{user_name}/student15-helm-repo.git
-git push -uf origin main
+cd {repo_directory}
+git init --initial-branch=main
+git remote add origin https://{user_name}:{repo_token}@gitlab.mlops.baynex.kr/{user_name}/student15-nginx-repo.git
+git pull origin main
+
+ls
 ```
 
-- nginx & helm repository 원격주소 연결
+- readme 파일 확인
+
+- nginx & helm repository 원격주소 연결진행 
 
 
 
