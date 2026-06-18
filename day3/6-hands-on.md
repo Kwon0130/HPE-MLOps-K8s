@@ -27,4 +27,15 @@ Repository 2대 모두 적용
 
 
 ## Repository Token 생성
-좌측 상단 메뉴 >  
+좌측 상단 메뉴 > Access tokens > Add new token
+Token name : nginx-token
+Expiration date : X
+Select a role : Owner
+Select scopes : api, read_api, read_repository, write_repository, read_registry, write_registry 
+Create
+
+### Repository 2대 적
+
+
+
+
