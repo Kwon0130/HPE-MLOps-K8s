@@ -13,6 +13,8 @@ Visibility Level  : Public
 Create project
 
 ### Nginx Helm Chart Repository 생성
+![gitlab](images/gitlab-1.png)
+
 GitLab 접속 > Projects > New project
 
 #### Create blank project
@@ -25,18 +27,20 @@ Visibility Level  : Public
 Create project
 
 
-![gitlab](images/gitlab-1.png)
 
 
 ### Repository main Branch Protect 제거
+![gitlab](images/gitlab-2.png)
+
 좌측 상단 메뉴 > Settings > Pepository settings > Protected branches > main Unprotect
 
 모든 Repository 적용
 
-![gitlab](images/gitlab-2.png)
 
 
 ## Repository Token 생성
+![gitlab](images/gitlab-3.png)
+
 좌측 상단 메뉴 > Access tokens > Add new token
 
 Token name : nginx-token
@@ -53,7 +57,6 @@ Token Value 기록
 
 Helm Chart Repository도 Token 생성
 
-![gitlab](images/gitlab-3.png)
 
 ## Repository 원격 주소 연동
 디렉토리 생성
