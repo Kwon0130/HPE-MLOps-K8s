@@ -70,18 +70,18 @@
 
 | 변수명 (Key) | 입력할 값 (Value) | Masked 여부 | 비고 |
 | :--- | :--- | :--- | :--- |
-| `ARGOCD_APP_NAME` | `{app_name}` | Visible | ArgoCD 애플리케이션 이름 |
+| `ARGOCD_APP_NAME` | `nginx-app` | Visible | ArgoCD 애플리케이션 이름 |
 | `ARGOCD_PASSWORD` | `{argocd_PW}` | **Masked** | ArgoCD 관리자 비밀번호 (보호 설정 주의) |
-| `ARGOCD_SERVER` | `argocd.{hostname}.mlops.baynex.kr:80` | Visible | ArgoCD 서버 도메인 및 포트 |
+| `ARGOCD_SERVER` | `argocd.{hostname}.{argocd_domain}:80` | Visible | ArgoCD 서버 도메인 및 포트 |
 | `ARGOCD_USER` | `{argocd_user}` | Visible | ArgoCD 관리자 계정 ID |
-| `CI_IMAGE_NAME` | `mlops/{hostname}-nginx-repo` | Visible | Harbor 컨테이너 이미지 경로 |
+| `CI_IMAGE_NAME` | `{harbor_project_name}/{hostname}-nginx-repo` | Visible | Harbor 컨테이너 이미지 경로 |
 | `CI_REGISTRY_URL` | `harbor.baynex.kr` | Visible | Harbor 레지스트리 URL |
-| `GIT_USER_EMAIL` | `{hostname}@baynex.kr` | Visible | Git 커밋용 이메일 주소 |
+| `GIT_USER_EMAIL` | `{hostname}@example.kr` | Visible | Git 커밋용 이메일 주소 |
 | `GIT_USER_NAME` | `{hostname}` | Visible | Git 커밋용 사용자 이름 |
 | `HARBOR_PASSWORD` | `HPEtrain12345` | **Masked** | Harbor 레지스트리 비밀번호 |
 | `HARBOR_USER` | `mlops` | Visible | Harbor 레지스트리 계정 ID |
 | `HELM_REPO_TOKEN` | `{helm-repo-token}` | **Masked** | GitLab 헬름 레포지토리 접근용 토큰 |
-| `HELM_REPO_URL` | `gitlab.mlops.baynex.kr/{UserName/hostname-nginx-repo}.git` | Visible | 헬름 차트 Git 레포지토리 URL |
+| `HELM_REPO_URL` | `{gitlab_helm_repo.git}` | Visible | 헬름 차트 Git 레포지토리 URL |
 
 
 ## Repository 원격 주소 연동
@@ -93,7 +93,17 @@ mkdir -p ~/gitlab/{hostname}-nginx-repo
 mkdir -p ~/gitlab/{hostname}-helm-repo
 ```
 
+원격주소 연결
+### gitlab-5 이미지
+
+- 원격주소 url은 repository README.md 참고
+```bash
 cd /gitlab/{hostname}-nginx-repo
+git remote add origin https://leeinhong9512:{repo_token}@gitlab.mlops.baynex.kr/{user_name}/student15-helm-repo.git
+git push -uf origin main
+```
+
+- nginx & helm repository 원격주소 연결
 
 
 
