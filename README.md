@@ -57,9 +57,14 @@
 
 ## 공용 서비스
 
-| 서비스           | Domain/IP |
-| ---------------- | --------- |
-| Nexux Repository |           |
-| Harbor           |           |
-| Keycloak         |           |
-| ArgoCD           |           |
+| 서비스           | Domain/IP                         | Credentials                                                              |
+| ---------------- | --------------------------------- | ------------------------------------------------------------------------ |
+| Nexux Repository | registry.baynex.kr                | 불필요                                                                   |
+| Harbor           | https://harbor.baynex.kr          | mlops / HPEtrain12345                                                    |
+| Rancher          | https://rancher.mlops.baynex.kr   |                                                                          |
+| ArgoCD           | https://argocd.mlops.baynex.kr    | 구글 SSO                                                                 |
+| Gitlab           | https://gitlab.mlops.baynex.kr    | 구글 SSO                                                                 |
+| MinIO            | https://minio-api.mlops.baynex.kr | mlflow / bIniepskVvNb3eaGuC67 / UyMznIqSEL0sjhTecWEgkYLYcKHkWDKvFojlRAgi |
+| MLflow           | https://mlflow.mlops.baynex.kr    |                                                                          |
+| Airflow          | https://airflow.mlops.baynex.kr   | admin / admin                                                            |
+| Grafana          | https://grafana.mlops.baynex.kr   | admin / 2d5H2t6f591hmiIsoLQKn5eQv3zAY9ofhltHScPQ                         |
