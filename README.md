@@ -61,7 +61,7 @@
 | ---------------- | --------------------------------- | ------------------------------------------------------------------------ |
 | Nexux Repository | registry.baynex.kr                | 불필요                                                                   |
 | Harbor           | https://harbor.baynex.kr          | mlops / HPEtrain12345                                                    |
-| Rancher          | https://rancher.mlops.baynex.kr   | admin / HPEtrain12345                                                    |
+| Rancher          | https://rancher.mlops.baynex.kr   | mlops / HPEtrain12345                                                    |
 | ArgoCD           | https://argocd.mlops.baynex.kr    | 구글 SSO                                                                 |
 | Gitlab           | https://gitlab.mlops.baynex.kr    | 구글 SSO                                                                 |
 | MinIO            | https://minio-api.mlops.baynex.kr | mlflow / bIniepskVvNb3eaGuC67 / UyMznIqSEL0sjhTecWEgkYLYcKHkWDKvFojlRAgi |
