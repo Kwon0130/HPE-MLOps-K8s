@@ -21,14 +21,6 @@
 
 
 
-## Repository main Branch Protect 제거
-![gitlab](images/gitlab-2.png)
-
-- top left menu > Settings > Pepository settings > Protected branches > main Unprotect
-
-- Nginx & Helm Chart Repository 적용
-
-
 ## Repository Token 생성
 ![gitlab](images/gitlab-3.png)
 
