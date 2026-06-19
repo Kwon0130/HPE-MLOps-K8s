@@ -1,0 +1,449 @@
+# rke2-v1.35.5+rke2r2-rancher-prime-2.14.2-ubuntu-24.04.md
+
+## VM 정보
+
+|      Name       |      OS      |      IP      |   ID   |    PW    |
+| :-------------: | :----------: | :----------: | :----: | :------: |
+| mlops-bootstrap | ubuntu 24.04 | 192.168.2.19 | ubuntu | hpetrain |
+| mlops-master-1  | ubuntu 24.04 | 192.168.2.21 | ubuntu | hpetrain |
+| mlops-master-2  | ubuntu 24.04 | 192.168.2.22 | ubuntu | hpetrain |
+| mlops-master-3  | ubuntu 24.04 | 192.168.2.23 | ubuntu | hpetrain |
+| mlops-worker-1  | ubuntu 24.04 | 192.168.2.24 | ubuntu | hpetrain |
+| mlops-worker-2  | ubuntu 24.04 | 192.168.2.25 | ubuntu | hpetrain |
+
+## 기본 환경 구성 - 모든 노드
+
+- ssh -o StrictHostKeyChecking=no ubuntu@192.168.2.21~26
+
+### For UBUNTU
+
+NTP service 확인
+
+```bash
+timedatectl
+```
+
+방화벽 확인
+
+```bash
+sudo systemctl status ufw
+sudo systemctl disable --now ufw
+```
+
+## Install RKE2 & Create K8s Node
+
+### Install RKE2 - Online
+
+> ssh -o StrictHostKeyChecking=no ubuntu@192.168.2.21~23
+
+```bash
+curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_VERSION=v1.35.5+rke2r2 INSTALL_RKE2_TYPE="server" sh -
+sudo systemctl enable rke2-server.service
+```
+
+> ssh -o StrictHostKeyChecking=no ubuntu@192.168.2.24~25
+
+```bash
+curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_VERSION=v1.35.5+rke2r2 INSTALL_RKE2_TYPE="agent" sh -
+sudo systemctl enable rke2-agent.service
+```
+
+### Create K8s Node
+
+> ssh -o StrictHostKeyChecking=no ubuntu@192.168.2.21
+
+```bash
+sudo mkdir -p /etc/rancher/rke2/
+
+sudo tee /etc/rancher/rke2/registries.yaml <<EOF
+mirrors:
+  "*":
+    endpoint:
+      - "https://registry.baynex.kr"
+EOF
+
+sudo tee /etc/rancher/rke2/config.yaml <<EOF
+server:
+token:
+tls-san:
+  - 192.168.2.20
+  - 192.168.2.21
+  - 192.168.2.22
+  - 192.168.2.23
+EOF
+
+sudo systemctl start rke2-server.service
+sudo journalctl -u rke2-server -f
+# Wait for message below
+# "Tunnel authorizer set Kubelet Port 0.0.0.0:10250"
+
+sudo cat /var/lib/rancher/rke2/server/token
+# K10257bd790d57355c498b72a4c68c2acb21c2fee67cc0a042224c55148250f7db9::server:7e48b2f64a156ba4e0c2b9a1f8930b91
+```
+
+> ssh -o StrictHostKeyChecking=no ubuntu@192.168.2.22~3
+
+```bash
+sudo mkdir -p /etc/rancher/rke2/
+
+sudo tee /etc/rancher/rke2/registries.yaml <<EOF
+mirrors:
+  "*":
+    endpoint:
+      - "https://registry.baynex.kr"
+EOF
+
+sudo tee /etc/rancher/rke2/config.yaml <<EOF
+server: https://192.168.2.21:9345
+token: K10257bd790d57355c498b72a4c68c2acb21c2fee67cc0a042224c55148250f7db9::server:7e48b2f64a156ba4e0c2b9a1f8930b91
+tls-san:
+  - 192.168.2.20
+  - 192.168.2.21
+  - 192.168.2.22
+  - 192.168.2.23
+EOF
+
+sudo systemctl start rke2-server.service
+sudo journalctl -u rke2-server -f
+# Wait for message below
+# "Tunnel authorizer set Kubelet Port 0.0.0.0:10250"
+```
+
+> ssh -o StrictHostKeyChecking=no ubuntu@192.168.2.24~5
+
+```bash
+sudo mkdir -p /etc/rancher/rke2/
+
+sudo tee /etc/rancher/rke2/registries.yaml <<EOF
+mirrors:
+  "*":
+    endpoint:
+      - "https://registry.baynex.kr"
+EOF
+
+sudo tee /etc/rancher/rke2/config.yaml <<EOF
+server: https://192.168.2.21:9345
+token: K10257bd790d57355c498b72a4c68c2acb21c2fee67cc0a042224c55148250f7db9::server:7e48b2f64a156ba4e0c2b9a1f8930b91
+EOF
+
+sudo systemctl start rke2-agent.service
+sudo journalctl -u rke2-agent -f
+# Wait for message below
+# "Tunnel authorizer set Kubelet Port 0.0.0.0:10250"
+```
+
+### Configuration K8s Node
+
+```bash
+mkdir -p $HOME/.kube
+sudo cp -i /etc/rancher/rke2/rke2.yaml $HOME/.kube/config
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+sudo cp /var/lib/rancher/rke2/bin/kubectl /usr/local/bin/
+```
+
+## Bootstrap
+
+> ssh -o StrictHostKeyChecking=no ubuntu@192.168.2.19
+
+### Helm
+
+```bash
+curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+```
+
+```bash
+helm version
+# version.BuildInfo{Version:"v3.21.0", GitCommit:"e0878d41b711792be60777fd65ad23a101e6b85f", GitTreeState:"clean", GoVersion:"go1.25.10"}
+```
+
+### Enable Auto-completion for Kubectl in a Linux Bash Shell
+
+```bash
+echo 'source <(kubectl completion bash)' >>~/.bashrc
+echo 'alias k=kubectl' >>~/.bashrc
+echo 'complete -o default -F __start_kubectl k' >>~/.bashrc
+```
+
+## kube-vip
+
+### Installation with Helm
+
+> kube-vip 를 이용하여 RKE2 의 서버 주소(:9345)로 사용하려면 Master Nodes 에만 배포되도록 nodeAffinity 를 설정한다.
+
+```bash
+helm repo add kube-vip https://kube-vip.github.io/helm-charts
+helm repo update kube-vip
+helm search repo kube-vip
+```
+
+```bash
+helm upgrade kube-vip kube-vip/kube-vip \
+  --version 0.9.9 \
+  --install \
+  --namespace kube-vip \
+  --create-namespace \
+  --set config.address="192.168.2.20" \
+  --set-string env.vip_interface="eth0" \
+  --set-string env.vip_arp="true" \
+  --set-string env.lb_enable="false" \
+  --set-string env.vip_subnet="24" \
+  --set-string env.cp_enable="true" \
+  --set-string env.svc_enable="false" \
+  --set-string env.vip_leaderelection="true" \
+  --set affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key="node-role\.kubernetes\.io/master" \
+  --set affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator="Exists" \
+  --set affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[1].matchExpressions[0].key="node-role\.kubernetes\.io/control-plane" \
+  --set affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[1].matchExpressions[0].operator="Exists"
+```
+
+```bash
+watch kubectl get all -n kube-vip
+
+helm get values kube-vip -n kube-vip
+```
+
+## Kubernetes API Server 주소 vip 로 변경
+
+```bash
+# For All Nodes
+sudo sed -i '/^server/ c\server: https://192.168.2.20:9345' /etc/rancher/rke2/config.yaml
+sudo sed -i '/^token/ c\token: K10257bd790d57355c498b72a4c68c2acb21c2fee67cc0a042224c55148250f7db9::server:7e48b2f64a156ba4e0c2b9a1f8930b91' /etc/rancher/rke2/config.yaml
+```
+
+```bash
+# For Only Master Nodes
+sudo systemctl restart rke2-server.service
+sudo journalctl -u rke2-server -f
+```
+
+```bash
+# For Only Worker Nodes
+sudo systemctl restart rke2-agent.service
+sudo journalctl -u rke2-agent -f
+```
+
+## MetalLB
+
+- https://metallb.universe.tf/installation/
+
+### Installation with Helm
+
+```bash
+helm repo add metallb https://metallb.github.io/metallb
+helm repo update metallb
+helm search repo metallb
+```
+
+```bash
+helm upgrade metallb metallb/metallb \
+  --version 0.16.1 \
+  --install \
+  --namespace metallb-system \
+  --create-namespace
+
+watch kubectl get all -n metallb-system
+```
+
+```bash
+cat << EOF | kubectl apply -f -
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: ippool
+  namespace: metallb-system
+spec:
+  addresses:
+  - "192.168.2.28-192.168.2.50"
+  autoAssign: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: default
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+  - ippool
+  interfaces:
+  - eth0
+EOF
+```
+
+## Cert Manager
+
+```bash
+helm repo add jetstack https://charts.jetstack.io
+helm repo update jetstack
+helm search repo jetstack
+```
+
+```bash
+helm upgrade cert-manager jetstack/cert-manager \
+  --install \
+  --namespace cert-manager \
+  --create-namespace \
+  --version v1.20.2 \
+  --set crds.enabled=true \
+  --set config.enableGatewayAPI=true \
+  --set 'extraArgs={--dns01-recursive-nameservers-only,--dns01-recursive-nameservers=8.8.8.8:53\,1.1.1.1:53}'
+```
+
+```bash
+watch kubectl get all -n cert-manager
+
+helm get values cert-manager -n cert-manager
+```
+
+### Let's Encrypt
+
+#### dns01
+
+```yaml
+cat <<EOF | kubectl apply -f -
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudflare-api-token-secret
+  namespace: cert-manager
+type: Opaque
+stringData:
+  api-token: <API Tokens>
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod
+    solvers:
+    - dns01:
+        cloudflare:
+          email: khkim@baynex.co.kr
+          apiTokenSecretRef:
+            name: cloudflare-api-token-secret
+            key: api-token
+EOF
+```
+
+## NGINX Gateway Fabric
+
+- https://github.com/nginx/nginx-gateway-fabric/blob/main/charts/nginx-gateway-fabric/README.md
+- https://gateway-api.sigs.k8s.io/guides/getting-started/
+
+```bash
+kubectl kustomize \
+"https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/experimental?ref=v2.6.3" \
+| kubectl apply --server-side -f -
+```
+
+```bash
+helm upgrade ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
+  --install \
+  --namespace nginx-gateway \
+  --create-namespace \
+  --version 2.6.3 \
+  --set nginxGateway.gwAPIExperimentalFeatures.enable=true
+```
+
+```bash
+watch kubectl get all -n nginx-gateway
+
+helm get values ngf -n nginx-gateway
+```
+
+### Gateway - Cross-Namespace routing
+
+```bash
+cat << EOF | kubectl -n nginx-gateway apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: nginx-gateway
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.mlops.baynex.kr"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+        - kind: Secret
+          name: mlops.baynex.kr-tls
+EOF
+
+watch kubectl get secret,all -n nginx-gateway
+```
+
+## Rancher
+
+```bash
+helm repo add rancher-prime https://charts.rancher.com/server-charts/prime
+helm repo update rancher-prime
+helm search repo rancher-prime
+```
+
+```bash
+helm upgrade rancher rancher-prime/rancher \
+  --install \
+  --namespace cattle-system \
+  --create-namespace \
+  --version 2.14.2 \
+  --set hostname=rancher.mlops.baynex.kr \
+  --set service.type=NodePort \
+  --set replicas=3 \
+  --set bootstrapPassword=admin01 \
+  --set ingress.enabled=false
+```
+
+```bash
+cat << EOF | kubectl -n cattle-system apply -f -
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rancher-httproute
+spec:
+  parentRefs:
+  - name: nginx-gateway
+    sectionName: https
+    namespace: nginx-gateway
+  hostnames:
+  - "rancher.mlops.baynex.kr"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: rancher
+      port: 80
+EOF
+```
+
+```bash
+watch kubectl get all -n cattle-system
+
+helm get values rancher -n cattle-system
+```
+
+- https://rancher.mlops.baynex.kr
+- id : admin
+- pw : admin01
