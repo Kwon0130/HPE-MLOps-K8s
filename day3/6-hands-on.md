@@ -123,10 +123,10 @@ git config --global user.name "{hostname}"
 ```
 
 
-## Repository 폴더 구조 생성
-- cd {nginx-repo}
+## Nginx Repository 폴더 구조 생성
+- cd {hostname}-nginx-repo
 
-  ```bash
+```bash
 cat << 'EOF' > index.html
 <!DOCTYPE html>
 <!DOCTYPE html>
@@ -142,7 +142,7 @@ cat << 'EOF' > index.html
 </body>
 </html>
 EOF
-  ```
+```
 ```bash
 cat << 'EOF' > Dockerfile
 FROM nginx:alpine
@@ -152,6 +152,7 @@ EOF
 
 - gitlab-ci.yaml 에서 tag update stage에서 cd {helm-repo} 수정
 ```bash
+cat << 'EOF' > .gitlab-ci.yml
 stages:
   - build-image
   - update-tag
@@ -207,8 +208,94 @@ argocd-pipeline-sync:
     - argocd login "$ARGOCD_SERVER" --username "$ARGOCD_USER" --password "$ARGOCD_PASSWORD" --plaintext --grpc-web --insecure
     - argocd app sync "$ARGOCD_APP_NAME" --server "$ARGOCD_SERVER" --plaintext --grpc-web
     - argocd app wait "$ARGOCD_APP_NAME" --server "$ARGOCD_SERVER" --plaintext --grpc-web
+EOF
 ```
 
 
+### git push
+```bash
+git add .
+git commit -m "nginx-repo-commit"
+git push origin main
+```
+
+## Helm Chart Repository 폴더 구조 생성
+- cd {hostname}-helm-repo
+
+```bash
+mkdir web
+cd web
+mkdir templates
+```
+
+```bash
+cat << 'EOF' > Chart.yaml
+apiVersion: v2
+name: nginx
+description:  Nginx helm chart
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+EOF
+```
+
+```bash
+cat << 'EOF' > values.yaml
+replicaCount: 1
+image:
+  repository: harbor.baynex.kr/{project_name}/{hostname-nginx-repo}
+  pullPolicy: IfNotPresent
+  tag: "afba337a"
+service:
+  type: ClusterIP
+  port: 80
+EOF
+```
+
+```bash
+cd templates
+```
+
+```bash
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: nginx 
+  template:
+    metadata:
+      labels:
+        app: nginx  
+    spec:
+      containers:
+        - name: nginx
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+          ports:
+            - containerPort: 80
+```
+```bash
+apiVersion: v1
+kind: Service
+metadata:
+  name: lih-nginx-web
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: lih-nginx-web
+```
+
+```bash
+git add .
+git commit -m "헬름 차트 기본 구조 및 templates 생성 완료"
+git push origin main
+```
 
 
