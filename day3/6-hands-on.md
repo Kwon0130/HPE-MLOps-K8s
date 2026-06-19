@@ -150,7 +150,8 @@ COPY index.html /usr/share/nginx/html/index.html
 EOF
 ```
 
-- gitlab-ci.yaml 에서 tag update stage에서 cd {helm-repo} 수정
+- gitlab-ci.yaml 에서 tag update stage에서 {cd helm-repo} 수정
+  
 ```bash
 cat << 'EOF' > .gitlab-ci.yml
 stages:
