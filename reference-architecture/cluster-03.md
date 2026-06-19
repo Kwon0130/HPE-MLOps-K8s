@@ -579,6 +579,111 @@ kubectl get routes.serving.knative.dev -n test
 # nginx   http://nginx.test.knative.baynex.kr   True
 ```
 
+## KServe
+
+### KServe CRDs
+
+```bash
+helm upgrade kserve-crd oci://ghcr.io/kserve/charts/kserve-crd \
+  --version v0.19.0 \
+  --install \
+  --namespace kserve \
+  --create-namespace
+```
+
+```bash
+kubectl get crd | grep serving.kserve.io
+# clusterservingruntimes.serving.kserve.io                          2026-06-19T01:59:37Z
+# clusterstoragecontainers.serving.kserve.io                        2026-06-19T01:59:37Z
+# inferencegraphs.serving.kserve.io                                 2026-06-19T01:59:37Z
+# inferenceservices.serving.kserve.io                               2026-06-19T01:59:37Z
+# servingruntimes.serving.kserve.io                                 2026-06-19T01:59:37Z
+# trainedmodels.serving.kserve.io                                   2026-06-19T01:59:37Z
+```
+
+### KServe Resources
+
+> knative 사전 배포 필요, 도메인 관련은 knative 에서 관장.
+
+```bash
+helm upgrade kserve-resources oci://ghcr.io/kserve/charts/kserve-resources \
+  --version v0.19.0 \
+  --install \
+  --namespace kserve \
+  --create-namespace \
+  --set kserve.controller.deploymentMode=Knative \
+  --set kserve.controller.gateway.disableIstioVirtualHost=true \
+  --set kserve.controller.gateway.ingressGateway.gateway="knative-serving/knative-ingress-gateway" \
+  --set kserve.controller.gateway.ingressGateway.className="kourier.ingress.networking.knative.dev" \
+  --wait
+```
+
+### KServe Runtime Configs
+
+```bash
+helm upgrade kserve-runtime-configs oci://ghcr.io/kserve/charts/kserve-runtime-configs \
+  --version v0.19.0 \
+  --install \
+  --namespace kserve \
+  --create-namespace \
+  --set kserve.servingruntime.enabled=true \
+  --set kserve.llmisvcConfigs.enabled=false
+
+watch kubectl get all -n kserve
+```
+
+### Test - Predictive Inference Service
+
+```bash
+kubectl create namespace kserve-test
+
+kubectl apply -n kserve-test -f - <<EOF
+---
+apiVersion: "serving.kserve.io/v1beta1"
+kind: "InferenceService"
+metadata:
+  name: "sklearn-iris"
+spec:
+  predictor:
+    model:
+      modelFormat:
+        name: sklearn
+      storageUri: "gs://kfserving-examples/models/sklearn/1.0/model"
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "512Mi"
+        limits:
+          cpu: "1"
+          memory: "1Gi"
+    minReplicas: 0
+EOF
+```
+
+```bash
+watch kubectl get all -n kserve-test
+
+kubectl get inferenceservices -n kserve-test
+# NAME           URL                                                           READY   PREV   LATEST   PREVROLLEDOUTREVISION   LATESTREADYREVISION            AGE
+# sklearn-iris   http://sklearn-iris-predictor.kserve-test.knative.baynex.kr   True           100                              sklearn-iris-predictor-00001   2m50s
+```
+
+```bash
+cat <<EOF > "./iris-input.json"
+{
+  "instances": [
+    [6.8,  2.8,  4.8,  1.4],
+    [6.0,  3.4,  4.5,  1.6]
+  ]
+}
+EOF
+
+curl \
+  -H "Content-Type: application/json" \
+  -d @./iris-input.json \
+  http://sklearn-iris-predictor.kserve-test.knative.baynex.kr/v1/models/sklearn-iris:predict
+```
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
