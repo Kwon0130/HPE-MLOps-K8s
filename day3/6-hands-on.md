@@ -106,18 +106,108 @@ git pull origin main
 ls
 ```
 
-- readme 파일 확인
+- README.md 파일 확인
 
-- nginx & helm repository 원격주소 연결진행 
-
-
+- nginx & helm repository 원격주소 연결 진행 
 
 
+
+## Git email, username 전역 설정
+```bash
+sudo apt update
+sudo apt install -y git
+```
+```bash
+git config --global user.email "{hostname}@example.com"
+git config --global user.name "{hostname}"
+```
 
 
 ## Repository 폴더 구조 생성
+- cd {nginx-repo}
 
+  ```bash
+cat << 'EOF' > index.html
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>GitLab 파이프라인 구성 완료 </title>
+</head>
+<body>
+    <div class="success-box">
+        <h1>  GitLab 파이프라인 구성 완료 </h1>
+    </div>
+</body>
+</html>
+EOF
+  ```
+```bash
+cat << 'EOF' > Dockerfile
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+EOF
+```
 
+- gitlab-ci.yaml 에서 tag update stage에서 cd {helm-repo} 수정
+```bash
+stages:
+  - build-image
+  - update-tag
+  - sync-app
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - index.html
+      when: always
+    - when: never
+
+nginx-image-build:
+  stage: build-image
+  image: docker:24.0.5                 
+  services:
+    - docker:24.0.5-dind                
+  variables:
+    REGISTRY_URL: "$CI_REGISTRY_URL"
+    IMAGE_NAME: "$CI_IMAGE_NAME"
+    DOCKER_TLS_CERTDIR: "/certs"        
+  before_script:
+    - echo "$HARBOR_PASSWORD" | docker login "$REGISTRY_URL" -u "$HARBOR_USER" --password-stdin
+  script:
+    - docker build -t "$REGISTRY_URL/$IMAGE_NAME:$CI_COMMIT_SHORT_SHA" .
+    - docker tag "$REGISTRY_URL/$IMAGE_NAME:$CI_COMMIT_SHORT_SHA" "$REGISTRY_URL/$IMAGE_NAME:latest"
+    - docker push "$REGISTRY_URL/$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
+    - docker push "$REGISTRY_URL/$IMAGE_NAME:latest"
+
+helm-tag-update:
+  stage: update-tag
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache git yq
+    - git config --global user.email "$GIT_USER_EMAIL"
+    - git config --global user.name "$GIT_USER_NAME"
+  script:
+    - git clone https://project_token:$HELM_REPO_TOKEN@$HELM_REPO_URL
+    - cd {helm-repo}
+    - yq eval ".image.tag = \"$CI_COMMIT_SHORT_SHA\"" -i web/values.yaml
+    - git add web/values.yaml
+    - git commit -m "$CI_COMMIT_SHORT_SHA auto update"
+    - git push origin main
+
+argocd-pipeline-sync:
+  stage: sync-app
+  image: alpine:latest
+  script:
+    - apk add --no-cache curl
+    - curl -sSL -o /usr/local/bin/argocd https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+    - chmod +x /usr/local/bin/argocd
+    - argocd login "$ARGOCD_SERVER" --username "$ARGOCD_USER" --password "$ARGOCD_PASSWORD" --plaintext --grpc-web --insecure
+    - argocd app sync "$ARGOCD_APP_NAME" --server "$ARGOCD_SERVER" --plaintext --grpc-web
+    - argocd app wait "$ARGOCD_APP_NAME" --server "$ARGOCD_SERVER" --plaintext --grpc-web
+```
 
 
 
