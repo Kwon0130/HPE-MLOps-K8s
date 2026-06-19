@@ -1542,6 +1542,86 @@ echo password : $(kubectl --namespace kube-prometheus-stack get secrets kube-pro
 - id : admin
 - pw : 2d5H2t6f591hmiIsoLQKn5eQv3zAY9ofhltHScPQ
 
+## knative
+
+### knative-operator
+
+```bash
+helm repo add knative-operator https://knative.github.io/operator
+helm repo update knative-operator
+helm search repo knative-operator
+```
+
+```bash
+helm upgrade knative-operator knative-operator/knative-operator \
+  --version v1.22.2 \
+  --install \
+  --namespace knative-operator \
+  --create-namespace
+```
+
+```bash
+watch kubectl get all -n knative-operator
+
+helm get values knative-operator -n knative-operator
+```
+
+### knative-serving - 설치
+
+```bash
+kubectl create namespace knative-serving
+
+cat <<EOF | kubectl -n knative-serving apply -f -
+apiVersion: operator.knative.dev/v1beta1
+kind: KnativeServing
+metadata:
+  name: knative-serving
+spec:
+  ingress:
+    kourier:
+      enabled: true
+      service-type: LoadBalancer
+      service-load-balancer-ip: "192.168.2.35"
+  config:
+    network:
+      ingress-class: "kourier.ingress.networking.knative.dev"
+    domain:
+      knative.baynex.kr: ""
+    autoscaler:
+      stable-window: "60s"
+EOF
+
+watch kubectl get all -n knative-serving
+```
+
+### knative-serving - 테스트
+
+```bash
+kubectl create namespace test
+
+cat <<EOF | kubectl -n test apply -f -
+---
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: nginx
+spec:
+  template:
+    spec:
+      containers:
+      - image: nginx
+        name: nginx
+        ports:
+        - containerPort: 80
+EOF
+
+watch kubectl get all -n test
+
+kubectl get routes.serving.knative.dev -n test
+# NAME    URL                                   READY   REASON
+# nginx   http://nginx.test.knative.baynex.kr   True
+```
+
 ---
 
 [목차로 돌아가기](./training-day1.md)
