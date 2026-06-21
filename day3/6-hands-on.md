@@ -1,294 +1,441 @@
+목표
+```
+code-repo
+  └─ GitLab CI
+       ├─ docker build
+       ├─ Harbor push: latest, short sha
+       └─ argocd app create/set/sync
+                 ↓
+chart-repo
+  └─ nginx Helm chart
+                 ↓
+ArgoCD → Kubernetes nginx 배포
+```
+
 # GitLab
-## Repository 생성
+- [Gitlab 접속](https://gitlab.mlops.baynex.kr)
+- Google 계정 로그인
 
-### Nginx Repository & Nginx Helm Chart Repository 생성
+## Projects 생성
+![[Pasted image 20260619102823.png]]
+- Projects -> New Project
 
-![gitlab](images/gitlab-1.png)
+![[Pasted image 20260619102919.png]]
+- Create blank project
 
-#### Nginx Repository 생성
-- GitLab 접속 > Projects > New project
-#### Create blank project
-- Project name : {hostname}-nginx-repo
+![[Pasted image 20260619103358.png]]
+- Project name - Project 이름 설정
+	- 아래 이름으로 Project 두개 생성
+		- student-xx-code-repo
+		- student-xx-chart-repo
+- Project URL - User 선택
+- Visibility Level - Public 설정
 
-- Project URL : URL / Users
+## Project Clone
+GitLab Project 주소 복사
+![[Pasted image 20260619142126.png]]
+- 생성한 프로젝트 페이지에서 `Code` -> `Clone with HTTPS` 주소 복사
 
-- Visibility Level  : Public
+VScode를 통해서 Project Clone
+![[Pasted image 20260619142433.png]]
+- 1번 아이콘 클릭 -> `Clone Repository` 클릭 -> 3번 필드에 복사한 gitlab project 주소를 붙여넣고 실행
+- code, chart repo 모두 clone 진행
 
-- Create project
-
-#### Helm Chart Repository 생성
-- Project name : {hostname}-Helm-repo
-
-
-
-## Repository Token 생성
-![gitlab](images/gitlab-3.png)
-
-- top left menu > Access tokens > Add new token
-
-- Token name : nginx-token
-
-- Expiration date : X
-
-- Select a role : Owner
-
-- Select scopes : api, read_api, read_repository, write_repository, read_registry, write_registry 
-
-- Create
-
-- Token Value 저장
-
-- Nginx & Helm Chart Repository Token 생성
-
-
-## Nginx Repository CI/CD Variables 생성
-### 4번 이미지
-
-- Project > Settings > CI/CD >Variables
-
-- Minimum role to use pipeline variables : Owner
-
-- Add variable
-
-- Visibility : Visible (PW 및 TOKEN은 Masked)
-
-- Flags : Protect variable 체크 해제
-
-- Key : 표 참고
-
-- Values : 표 참고
-
-#### GitLab CI/CD Variables 설정 목록
-
-| 변수명 (Key) | 입력할 값 (Value) | Masked 여부 | 비고 |
-| :--- | :--- | :--- | :--- |
-| `ARGOCD_APP_NAME` | `nginx-app` | Visible | ArgoCD 애플리케이션 이름 |
-| `ARGOCD_PASSWORD` | `{argocd_PW}` | **Masked** | ArgoCD 관리자 비밀번호 (보호 설정 주의) |
-| `ARGOCD_SERVER` | `argocd.{hostname}.{argocd_domain}:80` | Visible | ArgoCD 서버 도메인 및 포트 |
-| `ARGOCD_USER` | `{argocd_user}` | Visible | ArgoCD 관리자 계정 ID |
-| `CI_IMAGE_NAME` | `{harbor_project_name}/{hostname}-nginx-repo` | Visible | Harbor 컨테이너 이미지 경로 |
-| `CI_REGISTRY_URL` | `harbor.baynex.kr` | Visible | Harbor 레지스트리 URL |
-| `GIT_USER_EMAIL` | `{hostname}@example.kr` | Visible | Git 커밋용 이메일 주소 |
-| `GIT_USER_NAME` | `{hostname}` | Visible | Git 커밋용 사용자 이름 |
-| `HARBOR_PASSWORD` | `HPEtrain12345` | **Masked** | Harbor 레지스트리 비밀번호 |
-| `HARBOR_USER` | `mlops` | Visible | Harbor 레지스트리 계정 ID |
-| `HELM_REPO_TOKEN` | `{helm-repo-token}` | **Masked** | GitLab 헬름 레포지토리 접근용 토큰 |
-| `HELM_REPO_URL` | `{gitlab_helm_repo.git}` | Visible | 헬름 차트 Git 레포지토리 URL |
-
-
-## Repository 원격 주소 연동
-
-디렉토리 생성
-
-```bash
-mkdir -p ~/gitlab/{hostname}-nginx-repo
-mkdir -p ~/gitlab/{hostname}-helm-repo
+# Chart Repository
+chart 생성
+```sh
+mkdir -p nginx/templates
+touch nginx/Chart.yaml nginx/values.yaml nginx/templates/deployment.yaml nginx/templates/service.yaml nginx/templates/_helpers.tpl
 ```
 
-원격주소 연결
-### gitlab-5 이미지
-
-- 원격주소 url은 repository README.md 참고
-```bash
-cd {repo_directory}
-git init --initial-branch=main
-git remote add origin https://{user_name}:{repo_token}@gitlab.mlops.baynex.kr/{user_name}/student15-nginx-repo.git
-git pull origin main
-
-ls
+생성된 디렉토리 구조 확인
+```
+.
+├── Chart.yaml
+├── templates
+│   ├── _helpers.tpl
+│   ├── deployment.yaml
+│   └── service.yaml
+└── values.yaml
 ```
 
-- README.md 파일 확인
-
-- nginx & helm repository 원격주소 연결 진행 
-
-
-
-## Git email, username 전역 설정
-```bash
-sudo apt update
-sudo apt install -y git
-```
-```bash
-git config --global user.email "{hostname}@example.com"
-git config --global user.name "{hostname}"
-```
-
-
-## Nginx Repository 폴더 구조 생성
-- cd {hostname}-nginx-repo
-
-```bash
-cat << 'EOF' > index.html
-<!DOCTYPE html>
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>GitLab 파이프라인 구성 완료 </title>
-</head>
-<body>
-    <div class="success-box">
-        <h1>  GitLab 파이프라인 구성 완료 </h1>
-    </div>
-</body>
-</html>
-EOF
-```
-```bash
-cat << 'EOF' > Dockerfile
-FROM nginx:alpine
-COPY index.html /usr/share/nginx/html/index.html
-EOF
-```
-
-- gitlab-ci.yaml 에서 tag update stage에서 {cd helm-repo} 수정
-  
-```bash
-cat << 'EOF' > .gitlab-ci.yml
-stages:
-  - build-image
-  - update-tag
-  - sync-app
-
-workflow:
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - index.html
-      when: always
-    - when: never
-
-nginx-image-build:
-  stage: build-image
-  image: docker:24.0.5                 
-  services:
-    - docker:24.0.5-dind                
-  variables:
-    REGISTRY_URL: "$CI_REGISTRY_URL"
-    IMAGE_NAME: "$CI_IMAGE_NAME"
-    DOCKER_TLS_CERTDIR: "/certs"        
-  before_script:
-    - echo "$HARBOR_PASSWORD" | docker login "$REGISTRY_URL" -u "$HARBOR_USER" --password-stdin
-  script:
-    - docker build -t "$REGISTRY_URL/$IMAGE_NAME:$CI_COMMIT_SHORT_SHA" .
-    - docker tag "$REGISTRY_URL/$IMAGE_NAME:$CI_COMMIT_SHORT_SHA" "$REGISTRY_URL/$IMAGE_NAME:latest"
-    - docker push "$REGISTRY_URL/$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
-    - docker push "$REGISTRY_URL/$IMAGE_NAME:latest"
-
-helm-tag-update:
-  stage: update-tag
-  image: alpine:latest
-  before_script:
-    - apk add --no-cache git yq
-    - git config --global user.email "$GIT_USER_EMAIL"
-    - git config --global user.name "$GIT_USER_NAME"
-  script:
-    - git clone https://project_token:$HELM_REPO_TOKEN@$HELM_REPO_URL
-    - cd {helm-repo}
-    - yq eval ".image.tag = \"$CI_COMMIT_SHORT_SHA\"" -i web/values.yaml
-    - git add web/values.yaml
-    - git commit -m "$CI_COMMIT_SHORT_SHA auto update"
-    - git push origin main
-
-argocd-pipeline-sync:
-  stage: sync-app
-  image: alpine:latest
-  script:
-    - apk add --no-cache curl
-    - curl -sSL -o /usr/local/bin/argocd https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
-    - chmod +x /usr/local/bin/argocd
-    - argocd login "$ARGOCD_SERVER" --username "$ARGOCD_USER" --password "$ARGOCD_PASSWORD" --plaintext --grpc-web --insecure
-    - argocd app sync "$ARGOCD_APP_NAME" --server "$ARGOCD_SERVER" --plaintext --grpc-web
-    - argocd app wait "$ARGOCD_APP_NAME" --server "$ARGOCD_SERVER" --plaintext --grpc-web
-EOF
-```
-
-
-### git push
-```bash
-git add .
-git commit -m "nginx-repo-commit"
-git push origin main
-```
-
-## Helm Chart Repository 폴더 구조 생성
-- cd {hostname}-helm-repo
-
-```bash
-mkdir web
-cd web
-mkdir templates
-```
-
-```bash
-cat << 'EOF' > Chart.yaml
+Chart.yaml
+```yaml
 apiVersion: v2
 name: nginx
-description:  Nginx helm chart
+description: A simple nginx Helm chart
 type: application
-version: 1.0.0
-appVersion: "1.0.0"
-EOF
+version: 0.1.0
+appVersion: "1.27"
 ```
 
-```bash
-cat << 'EOF' > values.yaml
+values.yaml
+```yaml
 replicaCount: 1
+
 image:
-  repository: harbor.baynex.kr/{project_name}/{hostname-nginx-repo}
+  repository: nginx
+  tag: "1.27"
   pullPolicy: IfNotPresent
-  tag: "afba337a"
+
 service:
   type: ClusterIP
   port: 80
-EOF
+
+resources: {}
 ```
 
-```bash
-cd templates
+templates/_helpers.tpl
+```
+{{- define "nginx.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "nginx.fullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name := default .Chart.Name .Values.nameOverride -}}
+{{- if contains $name .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "nginx.labels" -}}
+helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
+app.kubernetes.io/name: {{ include "nginx.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{- define "nginx.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "nginx.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
 ```
 
-```bash
+templates/deployment.yaml
+```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nginx
+  name: {{ include "nginx.fullname" . }}
+  labels:
+    {{- include "nginx.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app: nginx 
+      {{- include "nginx.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        app: nginx  
+        {{- include "nginx.selectorLabels" . | nindent 8 }}
     spec:
       containers:
         - name: nginx
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
-            - containerPort: 80
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
 ```
-```bash
+
+templates/service.yaml
+```yaml
 apiVersion: v1
 kind: Service
 metadata:
-  name: lih-nginx-web
+  name: {{ include "nginx.fullname" . }}
+  labels:
+    {{- include "nginx.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
   selector:
-    app: lih-nginx-web
+    {{- include "nginx.selectorLabels" . | nindent 4 }}
 ```
 
-```bash
-git add .
-git commit -m "헬름 차트 기본 구조 및 templates 생성 완료"
+# Code Repository
+
+## Workflow
+### 선행 조건
+
+Variables 등록
+- GitLab -> Settings -> CI/CD -> Variables -> Add variable
+- 아래 값들 등록
+
+|       Key       |     Value      | Masked 여부 |
+| :-------------: | :------------: | :-------: |
+| ARGOCD_USERNAME |     admin      |     N     |
+| ARGOCD_PASSWORD | 아래 명령어 실행 후 기입 |     Y     |
+|   HARBOR_USER   |     admin      |     N     |
+| HARBOR_PASSWORD | HPEtrain12345  |     Y     |
+
+argocd password 확인
+```sh
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
+```
+
+---
+
+이번 실습에서는 CI가 chart repo에 commit하지 않는다.
+따라서 PAT는 사용하지 않고, GitLab CI에서 ArgoCD CLI로 직접 `image.tag` 값을 바꾼 뒤 sync한다.
+
+---
+
+## Chart Repository Push
+
+앞에서 작성한 nginx chart를 GitLab에 push한다.
+
+```sh
+cd student-xx-chart-repo
+
+git add nginx
+git commit -m "add nginx helm chart"
 git push origin main
 ```
 
+GitLab 화면에서 확인한다.
 
+- `student-xx-chart-repo` 접속
+- `Code` 메뉴 클릭
+- `nginx/Chart.yaml`, `nginx/values.yaml`, `nginx/templates/` 파일들이 올라갔는지 확인
+
+---
+
+## Code Repository 파일 생성
+
+VSCode에서 `student-xx-code-repo` 폴더를 열고 아래 파일 3개를 생성한다.
+
+```text
+student-xx-code-repo/
+├── .gitlab-ci.yml
+├── Dockerfile
+└── index.html
+```
+
+### index.html
+
+```html
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>GitLab CI/CD Hands-on</title>
+  </head>
+  <body>
+    <h1>GitLab CI/CD Hands-on</h1>
+    <p>nginx deployed by GitLab CI and ArgoCD</p>
+  </body>
+</html>
+```
+
+### Dockerfile
+
+```dockerfile
+FROM nginx:1.27-alpine
+
+COPY index.html /usr/share/nginx/html/index.html
+```
+
+### .gitlab-ci.yml
+
+아래 값에서 `student-xx`, `<gitlab-user>` 부분은 본인 정보에 맞게 수정한다.
+
+```yaml
+stages:
+  - build-image
+  - deploy
+
+variables:
+  HARBOR_REGISTRY: harbor.baynex.kr
+  HARBOR_PROJECT: mlops
+  IMAGE_NAME: student-xx-nginx
+  IMAGE_REPOSITORY: "$HARBOR_REGISTRY/$HARBOR_PROJECT/$IMAGE_NAME"
+
+  ARGOCD_SERVER: argocd.mlops.baynex.kr
+  APP_NAME: student-xx-nginx
+  DEST_NAMESPACE: student-xx
+
+  CHART_REPO_URL: https://gitlab.mlops.baynex.kr/<gitlab-user>/student-xx-chart-repo.git
+  CHART_PATH: nginx
+
+build-image:
+  stage: build-image
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  before_script:
+    - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_REGISTRY" -u "$HARBOR_USER" --password-stdin
+  script:
+    - docker build -t "$IMAGE_REPOSITORY:$CI_COMMIT_SHORT_SHA" .
+    - docker tag "$IMAGE_REPOSITORY:$CI_COMMIT_SHORT_SHA" "$IMAGE_REPOSITORY:latest"
+    - docker push "$IMAGE_REPOSITORY:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE_REPOSITORY:latest"
+  only:
+    - main
+
+deploy-nginx:
+  stage: deploy
+  image:
+    name: quay.io/argoproj/argocd:v2.13.3
+    entrypoint: [""]
+  needs:
+    - build-image
+  before_script:
+    - argocd login "$ARGOCD_SERVER" --username "$ARGOCD_USERNAME" --password "$ARGOCD_PASSWORD" --grpc-web
+  script:
+    - |
+      if argocd app get "$APP_NAME" --grpc-web > /dev/null 2>&1; then
+        argocd app set "$APP_NAME" \
+          --helm-set image.repository="$IMAGE_REPOSITORY" \
+          --helm-set image.tag="$CI_COMMIT_SHORT_SHA" \
+          --grpc-web
+      else
+        argocd app create "$APP_NAME" \
+          --repo "$CHART_REPO_URL" \
+          --path "$CHART_PATH" \
+          --dest-server https://kubernetes.default.svc \
+          --dest-namespace "$DEST_NAMESPACE" \
+          --sync-option CreateNamespace=true \
+          --helm-set image.repository="$IMAGE_REPOSITORY" \
+          --helm-set image.tag="$CI_COMMIT_SHORT_SHA" \
+          --grpc-web
+      fi
+    - argocd app sync "$APP_NAME" --grpc-web
+    - argocd app wait "$APP_NAME" --health --timeout 300 --grpc-web
+  only:
+    - main
+```
+
+`CHART_REPO_URL` 예시:
+
+```yaml
+CHART_REPO_URL: https://gitlab.mlops.baynex.kr/student01/student-01-chart-repo.git
+```
+
+---
+
+## Pipeline 실행
+
+code repo를 GitLab에 push한다.
+
+```sh
+cd student-xx-code-repo
+
+git add .
+git commit -m "add nginx cicd pipeline"
+git push origin main
+```
+
+GitLab 화면에서 pipeline을 확인한다.
+
+- `student-xx-code-repo` 접속
+- 왼쪽 메뉴 `Build` -> `Pipelines` 클릭
+- 방금 실행된 pipeline 클릭
+- `build-image`, `deploy-nginx` job이 모두 초록색으로 성공하는지 확인
+
+---
+
+## Harbor 확인
+
+Harbor에서 image tag가 생성됐는지 확인한다.
+
+- [Harbor 접속](https://harbor.baynex.kr)
+- `Projects` 클릭
+- `mlops` project 클릭
+- `student-xx-nginx` repository 클릭
+- 아래 두 tag가 있는지 확인
+
+```text
+latest
+<git commit short hash>
+```
+
+예시:
+
+```text
+latest
+a1b2c3d4
+```
+
+---
+
+## ArgoCD 확인
+
+ArgoCD에서 nginx Application이 생성됐는지 확인한다.
+
+- [ArgoCD 접속](https://argocd.mlops.baynex.kr)
+- 로그인
+- `student-xx-nginx` Application 클릭
+- 상태 확인
+
+```text
+SYNC STATUS: Synced
+HEALTH STATUS: Healthy
+```
+
+Application 상세 화면에서 Deployment를 클릭하면 실제 nginx Pod 상태를 확인할 수 있다.
+
+---
+
+## 변경 배포 테스트
+
+`index.html` 내용을 조금 수정한다.
+
+```html
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>GitLab CI/CD Hands-on</title>
+  </head>
+  <body>
+    <h1>GitLab CI/CD Hands-on v2</h1>
+    <p>updated by a new Git commit</p>
+  </body>
+</html>
+```
+
+다시 push한다.
+
+```sh
+git add index.html
+git commit -m "update nginx page"
+git push origin main
+```
+
+다시 확인한다.
+
+- GitLab `Build` -> `Pipelines`에서 새 pipeline 성공 확인
+- Harbor에서 새로운 `<git commit short hash>` tag가 추가됐는지 확인
+- Harbor의 `latest` tag가 새 이미지로 변경됐는지 확인
+- ArgoCD에서 `student-xx-nginx` Application이 다시 sync됐는지 확인
+
+---
+
+## 실습 결과
+
+```text
+1. code-repo에 코드 push
+2. GitLab Runner가 Docker image build
+3. Harbor에 latest, git commit short hash tag로 push
+4. GitLab CI가 ArgoCD CLI 실행
+5. ArgoCD Application 생성 또는 image tag 변경
+6. ArgoCD sync
+7. Kubernetes에 nginx 배포
+```

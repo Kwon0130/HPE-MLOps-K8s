@@ -8,14 +8,14 @@
 - GitLab -> Settings -> CI/CD -> Variables -> Add variable
 - 아래 값들 등록
 
-|       Key        |          Value           | Masked 여부 |                     비고                     |
-|:----------------:|:------------------------:|:-----------:|:--------------------------------------------:|
-| AIRFLOW_USERNAME |          admin           |      N      |                                              |
-| AIRFLOW_PASSWORD |          admin           |      N      | Masked 해야하나 정책 관련 임시 Non Mask 실행 |
-| ARGOCD_USERNAME  |          admin           |      N      |                                              |
-| ARGOCD_PASSWORD  | 아래 명령어 실행 후 기입 |      Y      |                                              |
-|   HARBOR_USER    |          admin           |      N      |                                              |
-| HARBOR_PASSWORD  |      HPEtrain12345       |      Y      |                                              |
+|       Key        |     Value      | Masked 여부 |                비고                |
+| :--------------: | :------------: | :-------: | :------------------------------: |
+| AIRFLOW_USERNAME |     admin      |     N     |                                  |
+| AIRFLOW_PASSWORD |     admin      |     N     | Masked 해야하나 정책 관련 임시 Non Mask 실행 |
+| ARGOCD_USERNAME  |     admin      |     N     |                                  |
+| ARGOCD_PASSWORD  | 아래 명령어 실행 후 기입 |     Y     |                                  |
+|   HARBOR_USER    |     admin      |     N     |                                  |
+| HARBOR_PASSWORD  | HPEtrain12345  |     Y     |                                  |
 
 argocd password 확인
 ```sh
@@ -27,27 +27,27 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 ```yaml
 stages:
   - build-image
+  - update-deploy
   - deploy
-
 workflow:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^gitlab-v\d+\.\d+\.\d+$/'
     - if: '$CI_COMMIT_TAG =~ /^airflow-v\d+\.\d+\.\d+$/'
     - when: never
-
 variables:
   HARBOR_REGISTRY: harbor.baynex.kr
   HARBOR_PROJECT: mlops
   IMAGE_NAME: ray-cifar10
   IMAGE_REPOSITORY: harbor.baynex.kr/mlops/ray-cifar10
   DEPLOY_REPO_URL: https://gitlab.mlops.baynex.kr/hjkim/deploy-repo.git
+  DEPLOY_REPO_HOST: gitlab.mlops.baynex.kr
+  DEPLOY_REPO_PATH: hjkim/deploy-repo.git
   ARGOCD_SERVER: argocd.mlops.baynex.kr
   ARGOCD_CLI_VERSION: v3.4.3
-  ARGOCD_BASE_APP_NAME: ray-cifar10
+  ARGOCD_APP_PREFIX: ray-cifar10
   RAY_NAMESPACE: ray-demo
   AIRFLOW_URL: https://airflow.mlops.baynex.kr
   AIRFLOW_DAG_ID: argocd_ray_sync
-
 build-image:
   stage: build-image
   image: docker:24.0.5
@@ -65,12 +65,46 @@ build-image:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^gitlab-v\d+\.\d+\.\d+$/'
     - if: '$CI_COMMIT_TAG =~ /^airflow-v\d+\.\d+\.\d+$/'
-
+update-deploy-repo:
+  stage: update-deploy
+  image: alpine:3.20
+  needs:
+    - build-image
+  before_script:
+    - apk add --no-cache git ca-certificates
+    - git config --global user.email "mlops-ci@baynex.kr"
+    - git config --global user.name "mlops-ci"
+  script:
+    - |
+      set -eu
+      APP_NAME="${ARGOCD_APP_PREFIX}-${CI_COMMIT_SHORT_SHA}"
+      AUTH_REPO_URL="https://oauth2:${DEPLOY_REPO_TOKEN}@${DEPLOY_REPO_HOST}/${DEPLOY_REPO_PATH}"
+      git clone "$AUTH_REPO_URL" deploy-repo
+      cd deploy-repo
+      sed -i "s|^appName:.*|appName: \"${APP_NAME}\"|" charts/ray/values.yaml
+      sed -i "/^image:/,/^imagePullSecrets:/ s/^  tag:.*/  tag: \"${CI_COMMIT_SHORT_SHA}\"/" charts/ray/values.yaml
+      if git diff --quiet -- charts/ray/values.yaml; then
+        echo "deploy-repo already points to ${APP_NAME}"
+      else
+        git add charts/ray/values.yaml
+        git commit -m "Update Ray CIFAR10 deploy target to ${CI_COMMIT_SHORT_SHA}"
+        git push origin main
+      fi
+      DEPLOY_REPO_REVISION=$(git rev-parse HEAD)
+      printf 'DEPLOY_REPO_REVISION=%s\n' "$DEPLOY_REPO_REVISION" > ../deploy.env
+      printf 'APP_NAME=%s\n' "$APP_NAME" >> ../deploy.env
+  artifacts:
+    reports:
+      dotenv: deploy.env
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^gitlab-v\d+\.\d+\.\d+$/'
+    - if: '$CI_COMMIT_TAG =~ /^airflow-v\d+\.\d+\.\d+$/'
 sync-with-argocd:
   stage: deploy
   image: alpine:3.20
   needs:
-    - build-image
+    - job: update-deploy-repo
+      artifacts: true
   before_script:
     - apk add --no-cache curl ca-certificates
     - curl -sSL -o /usr/local/bin/argocd "https://github.com/argoproj/argo-cd/releases/download/${ARGOCD_CLI_VERSION}/argocd-linux-amd64"
@@ -78,8 +112,6 @@ sync-with-argocd:
   script:
     - |
       set -eu
-      SAFE_TAG="$(printf '%s' "$CI_COMMIT_TAG" | tr '.' '-')"
-      APP_NAME="${ARGOCD_BASE_APP_NAME}-${SAFE_TAG}"
       ARGOCD="argocd --grpc-web --insecure"
       $ARGOCD login "$ARGOCD_SERVER" \
         --username "$ARGOCD_USERNAME" \
@@ -88,82 +120,48 @@ sync-with-argocd:
         --upsert \
         --project default \
         --repo "$DEPLOY_REPO_URL" \
-        --revision main \
+        --revision "$DEPLOY_REPO_REVISION" \
         --path charts/ray \
         --dest-server https://kubernetes.default.svc \
         --dest-namespace "$RAY_NAMESPACE" \
-        --sync-option CreateNamespace=true \
-        --helm-set appName="$APP_NAME" \
-        --helm-set image.repository="$IMAGE_REPOSITORY" \
-        --helm-set image.tag="$CI_COMMIT_SHORT_SHA"
+        --sync-option CreateNamespace=true
+      $ARGOCD app get "$APP_NAME" --refresh
       $ARGOCD app sync "$APP_NAME"
       $ARGOCD app wait "$APP_NAME" --sync --operation --timeout 600
   rules:
     - if: '$CI_COMMIT_TAG =~ /^gitlab-v\d+\.\d+\.\d+$/'
-
 trigger-airflow:
   stage: deploy
-  image: python:3.11-alpine
+  image: alpine:3.20
   needs:
-    - build-image
+    - job: update-deploy-repo
+      artifacts: true
+  before_script:
+    - apk add --no-cache curl jq ca-certificates
   script:
     - |
-      python - <<'PY'
-      import json
-      import os
-      import urllib.error
-      import urllib.request
-
-      airflow_url = os.environ["AIRFLOW_URL"].rstrip("/")
-      dag_id = os.environ["AIRFLOW_DAG_ID"]
-      image_repository = os.environ["IMAGE_REPOSITORY"]
-      tag = os.environ["CI_COMMIT_TAG"]
-      safe_tag = tag.replace(".", "-")
-      app_name = f"{os.environ['ARGOCD_BASE_APP_NAME']}-{safe_tag}"
-
-      def call(method, url, payload=None, token=None):
-          data = None if payload is None else json.dumps(payload).encode("utf-8")
-          headers = {"Content-Type": "application/json"}
-          if token:
-              headers["Authorization"] = f"Bearer {token}"
-          request = urllib.request.Request(url, data=data, headers=headers, method=method)
-          try:
-              with urllib.request.urlopen(request, timeout=60) as response:
-                  body = response.read().decode("utf-8")
-                  return json.loads(body) if body else {}
-          except urllib.error.HTTPError as exc:
-              print(exc.read().decode("utf-8"))
-              raise
-
-      token_response = call(
-          "POST",
-          f"{airflow_url}/auth/token",
-          {
-              "username": os.environ["AIRFLOW_USERNAME"],
-              "password": os.environ["AIRFLOW_PASSWORD"],
-          },
-      )
-      token = token_response["access_token"]
-      payload = {
-          "dag_run_id": f"{tag}-{os.environ['CI_PIPELINE_ID']}",
-          "logical_date": None,
-          "conf": {
-              "app_name": app_name,
-              "repo_url": os.environ["DEPLOY_REPO_URL"],
-              "target_revision": "main",
-              "dest_namespace": os.environ["RAY_NAMESPACE"],
-              "image_repository": image_repository,
-              "image_tag": os.environ["CI_COMMIT_SHORT_SHA"],
-          },
+      set -eu
+      TOKEN=$(curl -sk -X POST "${AIRFLOW_URL}/auth/token" \
+        -H "Content-Type: application/json" \
+        -d "{\"username\":\"${AIRFLOW_USERNAME}\",\"password\":\"${AIRFLOW_PASSWORD}\"}" \
+        | jq -r .access_token)
+      PAYLOAD=$(cat <<JSON
+      {
+        "dag_run_id": "${CI_COMMIT_TAG}-${CI_PIPELINE_ID}",
+        "logical_date": null,
+        "conf": {
+          "app_name": "${APP_NAME}",
+          "repo_url": "${DEPLOY_REPO_URL}",
+          "target_revision": "${DEPLOY_REPO_REVISION}",
+          "dest_namespace": "${RAY_NAMESPACE}"
+        }
       }
-      result = call(
-          "POST",
-          f"{airflow_url}/api/v2/dags/{dag_id}/dagRuns",
-          payload,
-          token,
+      JSON
       )
-      print(json.dumps(result, indent=2, sort_keys=True))
-      PY
+      curl -sk -X POST "${AIRFLOW_URL}/api/v2/dags/${AIRFLOW_DAG_ID}/dagRuns" \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer ${TOKEN}" \
+        -d "${PAYLOAD}"
   rules:
     - if: '$CI_COMMIT_TAG =~ /^airflow-v\d+\.\d+\.\d+$/'
 ```
@@ -392,80 +390,22 @@ if __name__ == "__main__":
 
 ## dockerfile
 ```dockerfile
-FROM rayproject/ray:2.40.0-py311
+FROM rayproject/ray:2.9.0
 
 WORKDIR /app
 
+ARG PIP_INDEX_URL=https://nexus.baynex.kr/repository/pypi-repo/simple/
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --index-url "$PIP_INDEX_URL" -r requirements.txt
 
 COPY src ./src
-ENV PYTHONPATH=/app \
+ENV PYTHONPATH=/app
 
 CMD ["python", "-m", "src.train_cifar10"]
+
 ```
 
 ## RayJob Helm Chart
-```yaml
-appName: ray-cifar10
-
-image:
-  repository: harbor.baynex.kr/mlops/ray-cifar10
-  tag: latest
-  pullPolicy: IfNotPresent
-
-imagePullSecrets:
-  - name: harbor-cred
-
-job:
-  entrypoint: "python -m src.train_cifar10"
-  shutdownAfterJobFinishes: true
-  ttlSecondsAfterFinished: 900
-  backoffLimit: 0
-
-ray:
-  version: "2.40.0"
-
-head:
-  cpu: "1"
-  memory: "2Gi"
-
-worker:
-  replicas: 1
-  cpu: "1"
-  memory: "2Gi"
-
-dataset:
-  pvcName: cifar10-dataset
-  mountPath: /mnt/datasets/cifar10
-
-mlflow:
-  trackingUri: http://mlflow.mlflow.svc.cluster.local
-  experimentName: ray-cifar10-demo
-
-s3:
-  endpointUrl: http://minio.minio.svc.cluster.local:9000
-  bucket: ray
-  region: us-east-1
-  secretName: ray-minio-credentials
-
-env:
-  cifar10Download: "false"
-  maxTrainSamples: "1000"
-  maxTestSamples: "200"
-  runNamePrefix: ray-cifar10
-  awsEc2MetadataDisabled: "true"
-
-commonLabels:
-  app.kubernetes.io/part-of: mlops-training
-  app.kubernetes.io/component: ray-cifar10
-
-dashboard:
-  enabled: false
-  host: ray-cifar10.mlops.baynex.kr
-  serviceName: ""
-```
-
 ### helm chart directory structure
 ```
 .
@@ -490,11 +430,11 @@ appVersion: "0.1.0"
 
 ### values.yaml
 ```yaml
-appName: ray-cifar10
+appName: "ray-cifar10-9de94ba8"
 
 image:
   repository: harbor.baynex.kr/mlops/ray-cifar10
-  tag: latest
+  tag: "9de94ba8"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
@@ -502,8 +442,7 @@ imagePullSecrets:
 
 job:
   entrypoint: "python -m src.train_cifar10"
-  shutdownAfterJobFinishes: true
-  ttlSecondsAfterFinished: 900
+  shutdownAfterJobFinishes: false
   backoffLimit: 0
 
 ray:
@@ -529,7 +468,7 @@ mlflow:
 s3:
   endpointUrl: http://minio.minio.svc.cluster.local:9000
   bucket: ray
-  region: us-east-1
+  region: ap-northeast-2
   secretName: ray-minio-credentials
 
 env:
@@ -537,7 +476,6 @@ env:
   maxTrainSamples: "1000"
   maxTestSamples: "200"
   runNamePrefix: ray-cifar10
-  awsEc2MetadataDisabled: "true"
 
 commonLabels:
   app.kubernetes.io/part-of: mlops-training
@@ -577,7 +515,6 @@ spec:
       MLFLOW_S3_ENDPOINT_URL: {{ .Values.s3.endpointUrl | quote }}
       S3_BUCKET: {{ .Values.s3.bucket | quote }}
       AWS_DEFAULT_REGION: {{ .Values.s3.region | quote }}
-      AWS_EC2_METADATA_DISABLED: {{ .Values.env.awsEc2MetadataDisabled | quote }}
   submitterPodTemplate:
     spec:
       restartPolicy: Never
@@ -666,7 +603,6 @@ spec:
                     memory: {{ .Values.worker.memory | quote }}
 ```
 
-
 ### templates/httproute.yaml
 ```yaml
 {{- if .Values.dashboard.enabled }}
@@ -704,8 +640,9 @@ from airflow.sdk import DAG
 
 ARGOCD_SERVER = "argocd-server.argocd.svc.cluster.local:80"
 DEFAULT_REPO_URL = "https://gitlab.mlops.baynex.kr/hjkim/deploy-repo.git"
+DEFAULT_TARGET_REVISION = "main"
 DEFAULT_NAMESPACE = "ray-demo"
-DEFAULT_IMAGE_REPOSITORY = "harbor.baynex.kr/mlops/ray-cifar10"
+DEFAULT_APP_NAME = "ray-cifar10"
 
 argocd_username = Secret(
     deploy_type="env",
@@ -728,7 +665,7 @@ with DAG(
     tags=["mlops-training", "ray", "argocd"],
 ) as dag:
     KubernetesPodOperator(
-        task_id="upsert_and_sync_ray_application",
+        task_id="sync_ray_application",
         name="argocd-ray-sync",
         namespace="airflow",
         image="quay.io/argoproj/argocd:v3.4.3",
@@ -736,12 +673,10 @@ with DAG(
         cmds=["sh", "-ec"],
         arguments=[
             r"""
-APP_NAME='{{ dag_run.conf.get("app_name", "ray-cifar10-airflow") }}'
+APP_NAME='{{ dag_run.conf.get("app_name", "ray-cifar10") }}'
 REPO_URL='{{ dag_run.conf.get("repo_url", "https://gitlab.mlops.baynex.kr/hjkim/deploy-repo.git") }}'
 TARGET_REVISION='{{ dag_run.conf.get("target_revision", "main") }}'
 DEST_NAMESPACE='{{ dag_run.conf.get("dest_namespace", "ray-demo") }}'
-IMAGE_REPOSITORY='{{ dag_run.conf.get("image_repository", "harbor.baynex.kr/mlops/ray-cifar10") }}'
-IMAGE_TAG='{{ dag_run.conf.get("image_tag", "latest") }}'
 
 argocd login "${ARGOCD_SERVER}" \
   --username "${ARGOCD_USERNAME}" \
@@ -756,11 +691,9 @@ argocd app create "${APP_NAME}" \
   --path charts/ray \
   --dest-server https://kubernetes.default.svc \
   --dest-namespace "${DEST_NAMESPACE}" \
-  --sync-option CreateNamespace=true \
-  --helm-set appName="${APP_NAME}" \
-  --helm-set image.repository="${IMAGE_REPOSITORY}" \
-  --helm-set image.tag="${IMAGE_TAG}"
+  --sync-option CreateNamespace=true
 
+argocd app get "${APP_NAME}" --refresh
 argocd app sync "${APP_NAME}"
 argocd app wait "${APP_NAME}" --sync --operation --timeout 600
             """
