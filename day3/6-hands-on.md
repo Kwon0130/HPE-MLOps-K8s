@@ -31,16 +31,79 @@ ArgoCD → Kubernetes nginx 배포
 - Project URL - User 선택
 - Visibility Level - Public 설정
 
+## Git CLI 설치 및 인증 준비
+
+### Git CLI 설치
+
+Windows는 Git for Windows를 설치한다.
+
+- https://git-scm.com/download/win
+
+macOS는 Homebrew로 설치한다.
+
+```sh
+brew install git
+```
+
+Ubuntu는 apt로 설치한다.
+
+```sh
+sudo apt update
+sudo apt install -y git
+```
+
+설치 확인:
+
+```sh
+git --version
+```
+
+### Git 기본 설정
+
+```sh
+git config --global user.name "<git user name>"
+git config --global user.email "<본인 GitLab 이메일>"
+```
+
+### GitLab 인증
+
+이번 실습은 `HTTPS + Personal Access Token` 방식을 사용
+
+GitLab에서 Token 생성:
+
+- 사용자 아이콘 -> Preferences
+- Access Tokens
+- Add new token
+- Scopes: `read_repository`, `write_repository`
+- 생성된 token 저장
+
+`git clone`, `git push`에서 인증을 물어보면 아래처럼 입력한다.
+
+```text
+Username: GitLab 사용자명
+Password: GitLab 비밀번호가 아니라 생성한 Token
+```
+
+비밀번호 방식은 SSO/2FA 환경에서 실패할 수 있으므로 사용하지 않는다.
+SSH key 방식은 가능하지만 이번 실습에서는 선택 사항으로만 사용한다.
+
 ## Project Clone
 GitLab Project 주소 복사
 ![GitLab clone HTTPS URL](./images/6-04-gitlab-clone-https-url.png)
 - 생성한 프로젝트 페이지에서 `Code` -> `Clone with HTTPS` 주소 복사
 
+### VSCode를 사용한 Clone
 VScode를 통해서 Project Clone
 ![VSCode clone repository](./images/6-05-vscode-clone-repository.png)
 - 1번 아이콘 클릭 -> `Clone Repository` 클릭 -> 3번 필드에 복사한 gitlab project 주소를 붙여넣고 실행
-- code, chart repo 모두 clone 진행
 
+### CLI를 사용한 Clone
+
+```sh
+git clone <복사한 Gitlab project 주소 붙여넣기>
+```
+
+code, chart repo 모두 clone 진행
 # Chart Repository
 chart 생성
 ```sh
@@ -204,6 +267,7 @@ cd student-xx-chart-repo
 
 git add nginx
 git commit -m "add nginx helm chart"
+git branch -M main
 git push origin main
 ```
 
@@ -339,6 +403,7 @@ cd student-xx-code-repo
 
 git add .
 git commit -m "add nginx cicd pipeline"
+git branch -M main
 git push origin main
 ```
 
