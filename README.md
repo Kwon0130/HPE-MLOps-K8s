@@ -37,22 +37,22 @@
 
 > ID/PW: ubuntu / hpetrain
 
-| VM         | IP           | 회사             | 수강생 |
-| ---------- | ------------ | ---------------- | ------ |
-| student-01 | 192.168.2.51 | 라온어스         | 윤선빈 |
-| student-02 | 192.168.2.52 | 아이커머         | 서대진 |
-| student-03 | 192.168.2.53 | 아이커머         | 김석환 |
-| student-04 | 192.168.2.54 | 아이커머         | 임수빈 |
-| student-05 | 192.168.2.55 | AST Global       | 신동인 |
-| student-06 | 192.168.2.56 | AST Global       | 주홍범 |
-| student-07 | 192.168.2.57 | 아이리스인포테크 | 한위권 |
-| student-08 | 192.168.2.58 | 에티버스이피에이 | 박정준 |
-| student-09 | 192.168.2.59 | 에티버스이피에이 | 이요한 |
-| student-10 | 192.168.2.60 | 이지컴아이앤씨   | 권재훈 |
-| student-11 | 192.168.2.61 | 이지컴아이앤씨   | 이강민 |
-| student-12 | 192.168.2.62 | SKNS             | 강철원 |
-| student-13 | 192.168.2.63 | 한국정보공학     | 이상진 |
-| student-14 | 192.168.2.64 | ITINFOSOFT       | 황감의 |
+| VM         | IP           | 회사             | 수강생 | VIP           | Wildcard Domain               |
+| ---------- | ------------ | ---------------- | ------ | ------------- | ----------------------------- |
+| student-01 | 192.168.2.51 | 라온어스         | 윤선빈 | 192.168.2.151 | \*.student-01.mlops.baynex.kr |
+| student-02 | 192.168.2.52 | 아이커머         | 서대진 | 192.168.2.152 | \*.student-02.mlops.baynex.kr |
+| student-03 | 192.168.2.53 | 아이커머         | 김석환 | 192.168.2.153 | \*.student-03.mlops.baynex.kr |
+| student-04 | 192.168.2.54 | 아이커머         | 임수빈 | 192.168.2.154 | \*.student-04.mlops.baynex.kr |
+| student-05 | 192.168.2.55 | AST Global       | 신동인 | 192.168.2.155 | \*.student-05.mlops.baynex.kr |
+| student-06 | 192.168.2.56 | AST Global       | 주홍범 | 192.168.2.156 | \*.student-06.mlops.baynex.kr |
+| student-07 | 192.168.2.57 | 아이리스인포테크 | 한위권 | 192.168.2.157 | \*.student-07.mlops.baynex.kr |
+| student-08 | 192.168.2.58 | 에티버스이피에이 | 박정준 | 192.168.2.158 | \*.student-08.mlops.baynex.kr |
+| student-09 | 192.168.2.59 | 에티버스이피에이 | 이요한 | 192.168.2.159 | \*.student-09.mlops.baynex.kr |
+| student-10 | 192.168.2.60 | 이지컴아이앤씨   | 권재훈 | 192.168.2.160 | \*.student-10.mlops.baynex.kr |
+| student-11 | 192.168.2.61 | 이지컴아이앤씨   | 이강민 | 192.168.2.161 | \*.student-11.mlops.baynex.kr |
+| student-12 | 192.168.2.62 | SKNS             | 강철원 | 192.168.2.162 | \*.student-12.mlops.baynex.kr |
+| student-13 | 192.168.2.63 | 한국정보공학     | 이상진 | 192.168.2.163 | \*.student-13.mlops.baynex.kr |
+| student-14 | 192.168.2.64 | ITINFOSOFT       | 황감의 | 192.168.2.164 | \*.student-14.mlops.baynex.kr |
 
 ---
 
