@@ -96,7 +96,7 @@ spec:
   parentRefs:
   - name: nginx-gateway
     namespace: nginx-gateway
-    sectionName: http
+    sectionName: https
   hostnames:
   - "keycloak.{hostname}.mlops.baynex.kr"
   rules:
@@ -216,33 +216,8 @@ helm upgrade argocd argo/argo-cd \
   --set server.httproute.enabled=true \
   --set server.httproute.parentRefs[0].name="nginx-gateway" \
   --set server.httproute.parentRefs[0].namespace="nginx-gateway" \
-  --set server.httproute.parentRefs[0].sectionName="http" \
+  --set server.httproute.parentRefs[0].sectionName="https" \
   --set server.httproute.hostnames[0]="argocd.{hostname}.mlops.baynex.kr"
-```
-
-```bash
-cat << EOF | kubectl -n argocd apply -f -
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: argocd-httproute
-spec:
-  parentRefs:
-  - name: nginx-gateway
-    sectionName: http
-    namespace: nginx-gateway
-  hostnames:
-  - "argocd.{hostname}.mlops.baynex.kr"
-  rules:
-  - matches:
-    - path:
-        type: PathPrefix
-        value: /
-    backendRefs:
-    - name: argocd-server
-      port: 80
-EOF
 ```
 
 비밀번호 확인
