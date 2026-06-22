@@ -29,7 +29,7 @@ ArgoCD → Kubernetes nginx 배포
 		- student-xx-code-repo
 		- student-xx-chart-repo
 - Project URL - User 선택
-- Visibility Level - Public 설정
+- Visibility Level - **Public** 설정
 
 ## Git CLI 설치 및 인증 준비
 
@@ -72,10 +72,11 @@ git config --global user.email "<본인 GitLab 이메일>"
 GitLab에서 Token 생성:
 
 - 사용자 아이콘 -> Preferences
-- Access Tokens
+- Access -> `Personal access tokens`
 - Add new token
 - Scopes: `read_repository`, `write_repository`
-- 생성된 token 저장
+- 생성된 token 복사 후 별도 메모에 저장
+	- 처음 생성시에만 복사 가능. 분실시 재발급 필요
 
 `git clone`, `git push`에서 인증을 물어보면 아래처럼 입력한다.
 
@@ -105,13 +106,20 @@ git clone <복사한 Gitlab project 주소 붙여넣기>
 
 code, chart repo 모두 clone 진행
 # Chart Repository
-chart 생성
+
+## Sample Chart 작성
+
 ```sh
+cd ~/student-xx-chart-repo
 mkdir -p nginx/templates
 touch nginx/Chart.yaml nginx/values.yaml nginx/templates/deployment.yaml nginx/templates/service.yaml nginx/templates/_helpers.tpl
 ```
 
 생성된 디렉토리 구조 확인
+```sh
+cd nginx
+```
+
 ```
 .
 ├── Chart.yaml
@@ -148,7 +156,8 @@ service:
 resources: {}
 ```
 
-templates/_helpers.tpl
+`templates/_helpers.tpl`
+
 ```
 {{- define "nginx.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
@@ -230,34 +239,6 @@ spec:
     {{- include "nginx.selectorLabels" . | nindent 4 }}
 ```
 
-# Code Repository
-
-## Workflow
-### 선행 조건
-
-Variables 등록
-- GitLab -> Settings -> CI/CD -> Variables -> Add variable
-- 아래 값들 등록
-
-|       Key       |     Value      | Masked 여부 |
-| :-------------: | :------------: | :-------: |
-| ARGOCD_USERNAME |     admin      |     N     |
-| ARGOCD_PASSWORD | 아래 명령어 실행 후 기입 |     Y     |
-|   HARBOR_USER   |     admin      |     N     |
-| HARBOR_PASSWORD | HPEtrain12345  |     Y     |
-
-argocd password 확인
-```sh
-kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
-```
-
----
-
-이번 실습에서는 CI가 chart repo에 commit하지 않는다.
-따라서 PAT는 사용하지 않고, GitLab CI에서 ArgoCD CLI로 직접 `image.tag` 값을 바꾼 뒤 sync한다.
-
----
-
 ## Chart Repository Push
 
 앞에서 작성한 nginx chart를 GitLab에 push한다.
@@ -276,12 +257,37 @@ GitLab 화면에서 확인한다.
 - `student-xx-chart-repo` 접속
 - `Code` 메뉴 클릭
 - `nginx/Chart.yaml`, `nginx/values.yaml`, `nginx/templates/` 파일들이 올라갔는지 확인
+# Code Repository
+
+## Workflow
+### 선행 조건
+
+Variables 등록
+- GitLab -> student-xx-code-repo 선택 -> Settings -> CI/CD -> Variables -> Add variable
+- 아래 값들 등록
+
+|       Key       |     Value      | Masked | Visible |
+| :-------------: | :------------: | :----: | :-----: |
+| ARGOCD_USERNAME |     admin      |   N    |    Y    |
+| ARGOCD_PASSWORD | 아래 명령어 실행 후 기입 |   Y    |    N    |
+|   HARBOR_USER   |     mlops      |   N    |    Y    |
+| HARBOR_PASSWORD | HPEtrain12345  |   Y    |    N    |
+
+argocd password 확인
+```sh
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
+```
+
+![GitLab CI/CD variables](./images/6-06-gitlab-cicd-variables.png)
+
+이번 실습에서는 CI가 chart repo에 commit하지 않는다.
+따라서 PAT는 사용하지 않고, GitLab CI에서 ArgoCD CLI로 직접 `image.tag` 값을 바꾼 뒤 sync한다.
 
 ---
 
 ## Code Repository 파일 생성
 
-VSCode에서 `student-xx-code-repo` 폴더를 열고 아래 파일 3개를 생성한다.
+`student-xx-code-repo` 폴더를 열고 아래 파일 3개를 생성한다.
 
 ```text
 student-xx-code-repo/
@@ -316,7 +322,12 @@ COPY index.html /usr/share/nginx/html/index.html
 
 ### .gitlab-ci.yml
 
-아래 값에서 `student-xx`, `<gitlab-user>` 부분은 본인 정보에 맞게 수정한다.
+- 아래 값에서 `student-xx` 부분은 본인 정보에 맞게 수정한다.
+- `CHART_REPO_URL` 분은 아래 값을 복사해서 붙여넣는다.
+
+**주의)** 파일 확장자를 `yaml`로 입력하면 pipeline이 동작하지 않으니 `yml`로 작성
+
+![GitLab CI YAML file](./images/6-07-gitlab-ci-yml-file.png)
 
 ```yaml
 stages:
@@ -329,7 +340,7 @@ variables:
   IMAGE_NAME: student-xx-nginx
   IMAGE_REPOSITORY: "$HARBOR_REGISTRY/$HARBOR_PROJECT/$IMAGE_NAME"
 
-  ARGOCD_SERVER: argocd.mlops.baynex.kr
+  ARGOCD_SERVER: argocd.student-xx.mlops.baynex.kr
   APP_NAME: student-xx-nginx
   DEST_NAMESPACE: student-xx
 
@@ -361,7 +372,7 @@ deploy-nginx:
   needs:
     - build-image
   before_script:
-    - argocd login "$ARGOCD_SERVER" --username "$ARGOCD_USERNAME" --password "$ARGOCD_PASSWORD" --grpc-web
+    - argocd login "$ARGOCD_SERVER" --username "$ARGOCD_USERNAME" --password "$ARGOCD_PASSWORD" --grpc-web --insecure
   script:
     - |
       if argocd app get "$APP_NAME" --grpc-web > /dev/null 2>&1; then
@@ -384,12 +395,6 @@ deploy-nginx:
     - argocd app wait "$APP_NAME" --health --timeout 300 --grpc-web
   only:
     - main
-```
-
-`CHART_REPO_URL` 예시:
-
-```yaml
-CHART_REPO_URL: https://gitlab.mlops.baynex.kr/student01/student-01-chart-repo.git
 ```
 
 ---
