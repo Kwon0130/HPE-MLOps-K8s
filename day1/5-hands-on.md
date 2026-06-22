@@ -68,7 +68,13 @@ nameserver 8.8.8.8
 EOF
 
 sudo systemctl mask systemd-resolved
-sudo reboot now
+```
+
+DNS 확인
+
+```
+cat /etc/resolv.conf
+nslookup google.com
 ```
 
 ## RKE2 설치
@@ -176,12 +182,15 @@ helm repo add rancher-prime https://charts.rancher.com/server-charts/prime
 helm repo update rancher-prime
 
 helm upgrade --install rancher rancher-prime/rancher \
---namespace cattle-system \
---create-namespace \
---set hostname={VM IP}.sslip.io \
---set bootstrapPassword=admin123 \
---version 2.14.2
+  --namespace cattle-system \
+  --create-namespace \
+  --set hostname=rancher.student-xx.mlops.baynex.kr \
+  --set bootstrapPassword=admin123 \
+  --set networkExposure.type=none \
+  --version 2.14.2
 ```
+
+Ingress 설치를 disable했으므로 실제 UI는 Nginx Gateway Fabric 설치 후 확인 가능
 ## NFS Server 설치
 
 package 설치
@@ -429,12 +438,75 @@ spec:
     - name: http
       port: 80
       protocol: HTTP
-      hostname: "*.{VM Hostname}.mlops.baynex.kr"
+      hostname: "*.student-15.mlops.baynex.kr"
+      allowedRoutes:
+        namespaces:
+          from: All
+
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.student-15.mlops.baynex.kr"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: rancher-ngf-tls
       allowedRoutes:
         namespaces:
           from: All
 EOF
 ```
+
+## Rancher Httproute 생성
+
+https 관련 자체 인증서 생성
+
+student-xx에 각자 번호 입력 필요
+```sh
+openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
+  -keyout /tmp/rancher-ngf.key \
+  -out /tmp/rancher-ngf.crt \
+  -subj "/CN=*.student-xx.mlops.baynex.kr" \
+  -addext "subjectAltName=DNS:*.student-xx.mlops.baynex.kr,DNS:rancher.student-xx.mlops.baynex.kr"
+
+kubectl -n nginx-gateway create secret tls rancher-ngf-tls \
+  --cert=/tmp/rancher-ngf.crt \
+  --key=/tmp/rancher-ngf.key \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+student-xx에 각자 번호 입력 필요
+```sh
+cat << 'EOF' | kubectl apply -f -
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rancher
+  namespace: cattle-system
+spec:
+  parentRefs:
+    - name: nginx-gateway
+      namespace: nginx-gateway
+      sectionName: http
+    - name: nginx-gateway
+      namespace: nginx-gateway
+      sectionName: https
+  hostnames:
+    - rancher.student-xx.mlops.baynex.kr
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: rancher
+          port: 80
+EOF
+```
+
+Rancher UI 접속 확인
+- `https://rancher.student-xx.mlops.baynex.kr`
 
 ---
 
