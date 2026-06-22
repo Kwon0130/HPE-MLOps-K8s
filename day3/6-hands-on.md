@@ -17,13 +17,13 @@ ArgoCD → Kubernetes nginx 배포
 - Google 계정 로그인
 
 ## Projects 생성
-![[Pasted image 20260619102823.png]]
+![GitLab new project](./images/6-01-gitlab-new-project.png)
 - Projects -> New Project
 
-![[Pasted image 20260619102919.png]]
+![GitLab create blank project](./images/6-02-gitlab-create-blank-project.png)
 - Create blank project
 
-![[Pasted image 20260619103358.png]]
+![GitLab project settings](./images/6-03-gitlab-project-settings.png)
 - Project name - Project 이름 설정
 	- 아래 이름으로 Project 두개 생성
 		- student-xx-code-repo
@@ -33,11 +33,11 @@ ArgoCD → Kubernetes nginx 배포
 
 ## Project Clone
 GitLab Project 주소 복사
-![[Pasted image 20260619142126.png]]
+![GitLab clone HTTPS URL](./images/6-04-gitlab-clone-https-url.png)
 - 생성한 프로젝트 페이지에서 `Code` -> `Clone with HTTPS` 주소 복사
 
 VScode를 통해서 Project Clone
-![[Pasted image 20260619142433.png]]
+![VSCode clone repository](./images/6-05-vscode-clone-repository.png)
 - 1번 아이콘 클릭 -> `Clone Repository` 클릭 -> 3번 필드에 복사한 gitlab project 주소를 붙여넣고 실행
 - code, chart repo 모두 clone 진행
 
