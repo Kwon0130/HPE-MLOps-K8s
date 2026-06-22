@@ -27,15 +27,6 @@ Swap 제거
 sudo swapoff -a
 ```
 
-Passwordless sudo (Optional)
-
-```bash
-sudo vi /etc/sudoers
-
-# Add this line in end of file
-mlops   ALL=NOPASSWD: ALL
-```
-
 ufw 비활성화
 
 ```bash
