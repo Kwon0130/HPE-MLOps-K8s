@@ -425,6 +425,7 @@ kubectl get pod -n nginx-gateway
 
 ## Gateway 생성
 
+student-xx에 각자 번호 입력 필요
 ```sh
 cat << 'EOF' | kubectl apply -f -
 apiVersion: gateway.networking.k8s.io/v1
@@ -438,7 +439,7 @@ spec:
     - name: http
       port: 80
       protocol: HTTP
-      hostname: "*.student-15.mlops.baynex.kr"
+      hostname: "*.student-xx.mlops.baynex.kr"
       allowedRoutes:
         namespaces:
           from: All
@@ -446,7 +447,7 @@ spec:
     - name: https
       port: 443
       protocol: HTTPS
-      hostname: "*.student-15.mlops.baynex.kr"
+      hostname: "*.student-xx.mlops.baynex.kr"
       tls:
         mode: Terminate
         certificateRefs:
