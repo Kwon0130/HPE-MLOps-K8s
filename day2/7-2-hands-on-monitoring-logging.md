@@ -12,9 +12,6 @@ Prometheus + Grafana 설치
 cat > kps-values.yaml <<'EOF'
 grafana:
   adminPassword: admin1234
-  service:
-    type: NodePort
-    nodePort: 32000
   persistence:
     enabled: true
     type: pvc
@@ -30,9 +27,6 @@ grafana:
       isDefault: false
 
 prometheus:
-  service:
-    type: NodePort
-    nodePort: 32090
   prometheusSpec:
     replicas: 1
     retention: 2d
@@ -50,9 +44,6 @@ prometheus:
               storage: 20Gi
 
 alertmanager:
-  service:
-    type: NodePort
-    nodePort: 32093
   alertmanagerSpec:
     replicas: 1
     storage:
@@ -234,6 +225,12 @@ EOF
 helm upgrade --install fluent-bit fluent/fluent-bit \
   -n logging \
   -f fluent-bit-values.yaml
+```
+
+배포 확인 - Pod 정상 기동까지 시간 소요
+
+```sh
+kubectl get po -n logging
 ```
 
 ---
