@@ -4,7 +4,8 @@
 
 ## CI/CD Variables
 
-![[Pasted image 20260619105046.png]]
+
+![Pasted image 20260619105046.png](./image/cicd_variable.png)
 - GitLab -> Settings -> CI/CD -> Variables -> Add variable
 - 아래 값들 등록
 
