@@ -425,6 +425,24 @@ kubectl get pod -n nginx-gateway
 
 ## Gateway 생성
 
+선행 - https 관련 자체 인증서 생성
+
+student-xx에 각자 번호 입력 필요
+```sh
+openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
+  -keyout /tmp/rancher-ngf.key \
+  -out /tmp/rancher-ngf.crt \
+  -subj "/CN=*.student-xx.mlops.baynex.kr" \
+  -addext "subjectAltName=DNS:*.student-xx.mlops.baynex.kr,DNS:rancher.student-xx.mlops.baynex.kr"
+
+kubectl -n nginx-gateway create secret tls rancher-ngf-tls \
+  --cert=/tmp/rancher-ngf.crt \
+  --key=/tmp/rancher-ngf.key \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+---
+
 student-xx에 각자 번호 입력 필요
 ```sh
 cat << 'EOF' | kubectl apply -f -
@@ -460,23 +478,6 @@ EOF
 ```
 
 ## Rancher Httproute 생성
-
-https 관련 자체 인증서 생성
-
-student-xx에 각자 번호 입력 필요
-```sh
-openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
-  -keyout /tmp/rancher-ngf.key \
-  -out /tmp/rancher-ngf.crt \
-  -subj "/CN=*.student-xx.mlops.baynex.kr" \
-  -addext "subjectAltName=DNS:*.student-xx.mlops.baynex.kr,DNS:rancher.student-xx.mlops.baynex.kr"
-
-kubectl -n nginx-gateway create secret tls rancher-ngf-tls \
-  --cert=/tmp/rancher-ngf.crt \
-  --key=/tmp/rancher-ngf.key \
-  --dry-run=client -o yaml | kubectl apply -f -
-```
-
 student-xx에 각자 번호 입력 필요
 ```sh
 cat << 'EOF' | kubectl apply -f -
