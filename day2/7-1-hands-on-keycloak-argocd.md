@@ -23,6 +23,11 @@ watch kubectl get all -n postgres-operator
 helm get values postgres-operator -n postgres-operator
 ```
 
+### Keycloak
+```sh
+kubectl create namespace keycloak
+```
+
 keycloak용 postgresql 생성
 ```sh
 cat <<EOF | kubectl apply -f -
@@ -50,11 +55,8 @@ spec:
     version: "17"
 EOF
 ```
-### Keycloak
-```sh
-kubectl create namespace keycloak
-```
 
+keycloak 설치
 ```sh
 cat <<EOF | kubectl -n keycloak apply -f -
 ---
