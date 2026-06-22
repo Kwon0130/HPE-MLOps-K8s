@@ -253,7 +253,7 @@ Client -> Create Client
 - Next
 
 ![Keycloak valid redirect URI](./images/7-1-04-keycloak-valid-redirect-uri.png)
-- Validation: `http://argocd.{hostname}.mlops.baynex.kr/auth/callback`
+- Validation: `https://argocd.{hostname}.mlops.baynex.kr/auth/callback`
 - Save
 ## RBAC
 
@@ -262,6 +262,7 @@ Client -> Create Client
 #### Group
 - Groups -> Create Group
 ![Keycloak group creation](./images/7-1-05-keycloak-create-groups.png)
+- argocd-admin
 - argocd-web
 - argocd-was
 - argocd-db
@@ -271,6 +272,7 @@ Client -> Create Client
 ![Keycloak user creation](./images/7-1-06-keycloak-create-user.png)
 - Email verified **On**
 - Groups -> Join Groups 클릭하여 생성한 그룹에 맞게 join
+	- `argocd-admin:admin`
 	- `argocd-web:user-web`
 	- `argocd-was:user-was`
 	- `argocd-db:user-db`
@@ -278,7 +280,8 @@ Client -> Create Client
 - 각 User 생성이 되고나서 Credentials (password) 설정
 ![Keycloak user credentials](./images/7-1-07-keycloak-user-credentials.png)
 ![Keycloak password setup](./images/7-1-08-keycloak-set-password.png)
-- Password: `hpetrain`
+- admin 계정의 password - `admin`
+- 그 외 User Password - `hpetrain`
 - Test 환경에서는 `Temporary` **Off** 권장
 
 #### Groups Mapper
@@ -317,21 +320,28 @@ Credentials -> `Client Secret` Copy
 vim argocd-rbac-values.yaml
 ```
 
+- hostname 및 clientSecret 변경
 ```yaml
 configs:
   cm:
-    url: "http://argocd.{hostname}.mlops.baynex.kr"
+    oidc.tls.insecure.skip.verify: "true"
+    # 수정 필요
+    url: "https://argocd.{hostname}.mlops.baynex.kr"
     oidc.config: |
       name: Keycloak
-      issuer: http://keycloak.{hostname}.mlops.baynex.kr/realms/mlops
+      # 수정 필요
+      issuer: https://keycloak.{hostname}.mlops.baynex.kr/realms/mlops
       clientID: argocd
-      clientSecret: {Keycloak Client Secret Paste}
+      # 수정 필요
+      clientSecret: {위에서 복사한 Keycloak Client Secret Paste}
       requestedScopes: ["openid", "profile", "email", "groups"]
 
   rbac:
     scopes: "[groups]"
     policy.default: ""
     policy.csv: |
+      g, argocd-admin, role:admin
+
       ###########################################################
       # 1) 프로젝트별 READ-ONLY 역할
       ###########################################################
@@ -398,7 +408,7 @@ helm upgrade argocd argo/argo-cd \
   --set server.httproute.enabled=true \
   --set server.httproute.parentRefs[0].name="nginx-gateway" \
   --set server.httproute.parentRefs[0].namespace="nginx-gateway" \
-  --set server.httproute.parentRefs[0].sectionName="http" \
+  --set server.httproute.parentRefs[0].sectionName="https" \
   --set server.httproute.hostnames[0]="argocd.{hostname}.mlops.baynex.kr" \
   -f argocd-rbac-values.yaml
 ```
@@ -410,6 +420,8 @@ argocd 접속
 	- admin / admin
 
 ## Test
+
+**참고)** Keycloak login은 cookie가 적용되어 logout후 다시 login해도 기존의 정보로 로그인이 되기 때문에 시크릿 브라우저로 테스트를 권고
 ### ArgoCD Projects 생성
 ```sh
 vim argocd-rbac-projects.yaml
