@@ -112,7 +112,7 @@ code, chart repo 모두 clone 진행
 ```sh
 cd ~/student-xx-chart-repo
 mkdir -p nginx/templates
-touch nginx/Chart.yaml nginx/values.yaml nginx/templates/deployment.yaml nginx/templates/service.yaml nginx/templates/_helpers.tpl
+touch nginx/Chart.yaml nginx/values.yaml nginx/templates/deployment.yaml nginx/templates/service.yaml nginx/templates/httproute.yaml nginx/templates/_helpers.tpl
 ```
 
 생성된 디렉토리 구조 확인
@@ -126,6 +126,7 @@ cd nginx
 ├── templates
 │   ├── _helpers.tpl
 │   ├── deployment.yaml
+│   ├── httproute.yaml
 │   └── service.yaml
 └── values.yaml
 ```
@@ -141,6 +142,7 @@ appVersion: "1.27"
 ```
 
 values.yaml
+- xx 부분 변경
 ```yaml
 replicaCount: 1
 
@@ -152,6 +154,13 @@ image:
 service:
   type: ClusterIP
   port: 80
+
+httproute:
+  enabled: true
+  gatewayName: nginx-gateway
+  gatewayNamespace: nginx-gateway
+  sectionName: http
+  hostname: nginx.student-xx.mlops.baynex.kr
 
 resources: {}
 ```
@@ -237,6 +246,33 @@ spec:
       name: http
   selector:
     {{- include "nginx.selectorLabels" . | nindent 4 }}
+```
+
+templates/httproute.yaml
+```yaml
+{{- if .Values.httproute.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "nginx.fullname" . }}
+  labels:
+    {{- include "nginx.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.httproute.gatewayName }}
+      namespace: {{ .Values.httproute.gatewayNamespace }}
+      sectionName: {{ .Values.httproute.sectionName }}
+  hostnames:
+    - {{ .Values.httproute.hostname | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ include "nginx.fullname" . }}
+          port: {{ .Values.service.port }}
+{{- end }}
 ```
 
 ## Chart Repository Push
@@ -343,6 +379,7 @@ variables:
   ARGOCD_SERVER: argocd.student-xx.mlops.baynex.kr
   APP_NAME: student-xx-nginx
   DEST_NAMESPACE: student-xx
+  NGINX_HOSTNAME: nginx.student-xx.mlops.baynex.kr
 
   CHART_REPO_URL: https://gitlab.mlops.baynex.kr/<gitlab-user>/student-xx-chart-repo.git
   CHART_PATH: nginx
@@ -379,6 +416,7 @@ deploy-nginx:
         argocd app set "$APP_NAME" \
           --helm-set image.repository="$IMAGE_REPOSITORY" \
           --helm-set image.tag="$CI_COMMIT_SHORT_SHA" \
+          --helm-set httproute.hostname="$NGINX_HOSTNAME" \
           --grpc-web
       else
         argocd app create "$APP_NAME" \
@@ -389,6 +427,7 @@ deploy-nginx:
           --sync-option CreateNamespace=true \
           --helm-set image.repository="$IMAGE_REPOSITORY" \
           --helm-set image.tag="$CI_COMMIT_SHORT_SHA" \
+          --helm-set httproute.hostname="$NGINX_HOSTNAME" \
           --grpc-web
       fi
     - argocd app sync "$APP_NAME" --grpc-web
@@ -449,7 +488,7 @@ a1b2c3d4
 
 ArgoCD에서 nginx Application이 생성됐는지 확인한다.
 
-- [ArgoCD 접속](https://argocd.mlops.baynex.kr)
+- [ArgoCD 접속](https://argocd.student-xx.mlops.baynex.kr)
 - 로그인
 - `student-xx-nginx` Application 클릭
 - 상태 확인
@@ -460,6 +499,14 @@ HEALTH STATUS: Healthy
 ```
 
 Application 상세 화면에서 Deployment를 클릭하면 실제 nginx Pod 상태를 확인할 수 있다.
+
+Nginx 웹 접속 확인
+
+```sh
+kubectl -n student-xx get httproute
+```
+
+- `http://nginx.student-xx.mlops.baynex.kr`
 
 ---
 
@@ -495,6 +542,7 @@ git push origin main
 - Harbor에서 새로운 `<git commit short hash>` tag가 추가됐는지 확인
 - Harbor의 `latest` tag가 새 이미지로 변경됐는지 확인
 - ArgoCD에서 `student-xx-nginx` Application이 다시 sync됐는지 확인
+- 배포한 Httproute 주소로 Nginx 페이지가 정상적으로 로딩 되는지 확인
 
 ---
 
@@ -508,4 +556,5 @@ git push origin main
 5. ArgoCD Application 생성 또는 image tag 변경
 6. ArgoCD sync
 7. Kubernetes에 nginx 배포
+8. Nginx page 확인
 ```
